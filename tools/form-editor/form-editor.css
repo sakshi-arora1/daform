@@ -71,7 +71,7 @@ h2 {
 .fe-tree .fe-tree {
   margin-left: 14px;
   padding-left: 8px;
-  border-left: 1px solid var(--s2-gray-200, #e1e1e1);
+  /* border-left: 1px solid var(--s2-gray-200, #e1e1e1); */
 }
 
 .fe-row {
@@ -83,6 +83,28 @@ h2 {
   border-radius: 6px;
   cursor: pointer;
   user-select: none;
+}
+
+.fe-toggle,
+.fe-toggle-spacer {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.fe-toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+
+.fe-toggle.is-open {
+  transform: rotate(90deg);
 }
 
 .fe-row:hover {
@@ -158,8 +180,9 @@ h2 {
 }
 
 .fe-row:hover .fe-actions,
-.fe-row:focus-within .fe-actions,
-.fe-row.is-selected .fe-actions {
+.fe-row:focus-visible .fe-actions,
+.fe-row.is-selected .fe-actions,
+.fe-row:has(.fe-action:focus-visible) .fe-actions {
   visibility: visible;
 }
 
