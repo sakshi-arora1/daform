@@ -492,12 +492,18 @@ function renderJson(item, path, disabled) {
     }
     state.jsonDraft = undefined;
     edit((model) => {
-      replaceAt(model, path, next);
+      if (path.length) replaceAt(model, path, next);
+      else {
+        // The form's JSON includes its items.
+        Object.keys(model).forEach((key) => { delete model[key]; });
+        Object.assign(model, next);
+        if (!Array.isArray(model.items)) model.items = [];
+      }
       return undefined;
     });
   };
   return h('div', { class: 'fe-field', 'data-key': 'field::json' }, [
-    h('label', { for: 'fe-json', class: 'fe-field-label', text: path.length ? 'JSON of this item' : 'JSON of the form settings (its items are kept)' }),
+    h('label', { for: 'fe-json', class: 'fe-field-label', text: path.length ? 'JSON of this item' : 'JSON of the form (including its items)' }),
     textarea,
     disabled ? null : h('div', { class: 'fe-buttons' }, [
       h('button', {
@@ -554,7 +560,7 @@ function renderProperties() {
   const tab = tabs[state.tab];
   const disabled = !state.live?.editable || state.busy;
   const body = tab.json
-    ? [renderJson(item, path, disabled)]
+    ? [renderJson(path.length ? item : state.form.model, path, disabled)]
     : tab.fields.filter((field) => field?.name && field.component !== 'edit-fragment')
       .filter((field) => isShown(field, item, fields))
       .map((field) => renderField(field, item, path, disabled));

@@ -18,7 +18,7 @@ Reload the editor, open **Form Editor** from the sidebar, and place the cursor i
 
 - One row per item: its component (small, gray) and its label. Panels show their items indented
   under a guide line. The top row is the form and its title; its only action, the wrench, opens the
-  form's properties (its title, and its settings as JSON; the items are kept).
+  form's properties (its title, and the whole form JSON, including its items, in the JSON tab).
 - Hover a row (or select it) for its actions:
   - **+** opens the component list and inserts the chosen component after the item, or at the end
     of a panel (on a panel's row). An empty form shows **Add a component** instead.
