@@ -302,6 +302,7 @@ function renderRow(path, item) {
       'aria-expanded': String(open),
       tabIndex: -1,
       text: '▸',
+      onmousedown: (e) => e.preventDefault(),
       onclick: (e) => { e.stopPropagation(); flip(); },
     })
     : h('span', { class: 'fe-toggle-spacer', 'aria-hidden': 'true' });
