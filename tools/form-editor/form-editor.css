@@ -85,6 +85,28 @@ h2 {
   user-select: none;
 }
 
+.fe-toggle,
+.fe-toggle-spacer {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.fe-toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+
+.fe-toggle.is-open {
+  transform: rotate(90deg);
+}
+
 .fe-row:hover {
   background: var(--s2-gray-75, #f3f3f3);
 }

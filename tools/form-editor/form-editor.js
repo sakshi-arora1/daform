@@ -43,6 +43,7 @@ const state = {
   message: '',
   busy: false,
   drag: null, // { from: path }
+  expanded: new Set(), // keys of the open panels; several can be open at once
 };
 
 const app = document.getElementById('app');
@@ -66,6 +67,17 @@ function h(tag, props = {}, children = []) {
 }
 
 const pathKey = (path) => path.join('.');
+
+// Stable across moves and inserts when the item is named; else its position.
+const expandKey = (item, path) => (item?.id || item?.name ? `id:${item.id || item.name}` : `path:${pathKey(path)}`);
+
+function expandAncestors(path) {
+  const { model } = state.form;
+  path.slice(0, -1).forEach((_, depth) => {
+    const at = path.slice(0, depth + 1);
+    state.expanded.add(expandKey(itemAt(model, at), at));
+  });
+}
 
 /* ---------- Writing ---------- */
 
@@ -105,6 +117,7 @@ function edit(change) {
     }
     state.message = '';
     if (next !== undefined) state.selected = next;
+    if (Array.isArray(next)) expandAncestors(next);
     if (typeof result.html === 'string') {
       // eslint-disable-next-line no-use-before-define
       receive({ html: result.html, selection: result.selection, editable: result.editable });
@@ -254,6 +267,12 @@ function onRowKey(e, path) {
       removeItem(model, path);
       return null;
     });
+  } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    const toggleBtn = e.currentTarget.querySelector('.fe-toggle');
+    if (!toggleBtn) return;
+    e.preventDefault();
+    const isOpen = toggleBtn.classList.contains('is-open');
+    if (isOpen === (e.key === 'ArrowLeft')) toggleBtn.click();
   } else if (e.key === ' ') {
     e.preventDefault();
     state.selected = path;
@@ -265,11 +284,33 @@ function onRowKey(e, path) {
 function renderRow(path, item) {
   const { type, label } = describeItem(item, state.components);
   const selected = samePath(state.selected, path);
+  const hasChildren = isContainer(item) && item.items?.length > 0;
+  const key = expandKey(item, path);
+  const open = hasChildren && state.expanded.has(key);
+  const flip = () => {
+    if (state.expanded.has(key)) state.expanded.delete(key);
+    else state.expanded.add(key);
+    // eslint-disable-next-line no-use-before-define
+    render();
+  };
+  const toggle = hasChildren
+    ? h('button', {
+      type: 'button',
+      class: `fe-toggle${open ? ' is-open' : ''}`,
+      title: open ? 'Collapse' : 'Expand',
+      'aria-label': open ? 'Collapse' : 'Expand',
+      'aria-expanded': String(open),
+      tabIndex: -1,
+      text: '▸',
+      onclick: (e) => { e.stopPropagation(); flip(); },
+    })
+    : h('span', { class: 'fe-toggle-spacer', 'aria-hidden': 'true' });
   const row = h('div', {
     class: `fe-row${selected ? ' is-selected' : ''}`,
     role: 'treeitem',
     tabIndex: 0,
     'aria-selected': String(selected),
+    ...(hasChildren ? { 'aria-expanded': String(open) } : {}),
     'data-key': `row:${pathKey(path)}`,
     onclick: () => {
       state.selected = path;
@@ -282,13 +323,14 @@ function renderRow(path, item) {
     },
     onkeydown: (e) => onRowKey(e, path),
   }, [
+    toggle,
     h('span', { class: 'fe-grip', text: '⋮⋮', 'aria-hidden': 'true' }),
     h('span', { class: 'fe-type', text: type }),
     h('span', { class: 'fe-label', text: label || '(untitled)', title: label }),
     actions(path, item),
   ]);
   dragHandlers(row, path, item);
-  const children = isContainer(item) && item.items?.length
+  const children = open
     // eslint-disable-next-line no-use-before-define
     ? renderItems(item.items, path) : null;
   return h('li', { role: 'none' }, [row, children]);
