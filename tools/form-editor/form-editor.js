@@ -5,9 +5,10 @@
  */
 // eslint-disable-next-line import/no-unresolved
 import DA_SDK from 'https://da.live/nx/utils/sdk.js';
+import { connectFrame, formItemIds, normalizeBlock } from '../../scripts/block-operator-sync.js';
 import {
-  blockHtml, duplicateItem, insertItem, isContainer, isWithin, itemAt, moveItem, plainText,
-  readFormBlock, removeItem, samePath,
+  blockHtml, duplicateItem, insertItem, isContainer, isWithin, itemAt, moveItem, pathOf,
+  plainText, pointerOf, readFormBlock, removeItem, samePath,
 } from './form-model.js';
 import {
   componentFor, describeItem, FORM_COMPONENT, isShown, loadComponents, newItem, readField, tabsOf,
@@ -44,6 +45,9 @@ const state = {
   busy: false,
   drag: null, // { from: path }
   expanded: new Set(), // keys of the open panels; several can be open at once
+  scope: null, // { org, site } of the document
+  sync: null, // connectFrame(): selection shared with the Layout view
+  canvasSelection: null, // the last item selected in the Layout view, until applied
 };
 
 const app = document.getElementById('app');
@@ -77,6 +81,53 @@ function expandAncestors(path) {
     const at = path.slice(0, depth + 1);
     state.expanded.add(expandKey(itemAt(model, at), at));
   });
+}
+
+/* ---------- Selection sync with the Layout view ---------- */
+
+// Tell the Layout view (blocks/form/formeditor.js) which item is selected; [] is the form.
+function publishSelection() {
+  const {
+    form, live, sync, selected,
+  } = state;
+  if (!sync || !form?.model || !selected || !Number.isInteger(live?.blockIndex)) return;
+  const itemId = selected.length
+    ? formItemIds(form.model).idOf.get(pointerOf(selected)) ?? null : null;
+  sync.publish({
+    blockIndex: live.blockIndex, block: 'form', itemId, source: 'form-editor',
+  });
+}
+
+function selectPath(path) {
+  state.selected = path;
+  state.canvasSelection = null;
+  // eslint-disable-next-line no-use-before-define
+  render();
+  publishSelection();
+}
+
+// Select the item last clicked in the Layout view, if it's in the form shown here.
+function applyCanvasSelection() {
+  const message = state.canvasSelection;
+  const { form, live } = state;
+  if (!message || !form?.model) return;
+  // The Layout view counts blocks a bit differently (auto-blocks): match by item id first.
+  let path;
+  if (message.itemId != null) {
+    path = pathOf(formItemIds(form.model).pointerOf.get(message.itemId));
+  } else if (message.blockIndex === live?.blockIndex) path = [];
+  if (!path) return;
+  state.canvasSelection = null;
+  if (samePath(state.selected, path)) return;
+  state.selected = path;
+  if (state.view === 'properties') {
+    state.tab = 0;
+    state.fieldErrors = new Map();
+    state.jsonDraft = undefined;
+  }
+  // eslint-disable-next-line no-use-before-define
+  render();
+  app.querySelector('.fe-row.is-selected')?.scrollIntoView?.({ block: 'nearest' });
 }
 
 /* ---------- Writing ---------- */
@@ -122,6 +173,7 @@ function edit(change) {
       // eslint-disable-next-line no-use-before-define
       receive({ html: result.html, selection: result.selection, editable: result.editable });
     }
+    if (next !== undefined) publishSelection();
   });
   return queue;
 }
@@ -275,9 +327,7 @@ function onRowKey(e, path) {
     if (isOpen === (e.key === 'ArrowLeft')) toggleBtn.click();
   } else if (e.key === ' ') {
     e.preventDefault();
-    state.selected = path;
-    // eslint-disable-next-line no-use-before-define
-    render();
+    selectPath(path);
   }
 }
 
@@ -313,11 +363,7 @@ function renderRow(path, item) {
     'aria-selected': String(selected),
     ...(hasChildren ? { 'aria-expanded': String(open) } : {}),
     'data-key': `row:${pathKey(path)}`,
-    onclick: () => {
-      state.selected = path;
-      // eslint-disable-next-line no-use-before-define
-      render();
-    },
+    onclick: () => selectPath(path),
     ondblclick: () => {
       // eslint-disable-next-line no-use-before-define
       openProperties(path);
@@ -347,11 +393,7 @@ function renderOutline() {
     class: `fe-row fe-root${state.selected?.length === 0 ? ' is-selected' : ''}`,
     tabIndex: 0,
     'data-key': 'row:',
-    onclick: () => {
-      state.selected = [];
-      // eslint-disable-next-line no-use-before-define
-      render();
-    },
+    onclick: () => selectPath([]),
     ondblclick: () => {
       // eslint-disable-next-line no-use-before-define
       openProperties([]);
@@ -389,12 +431,10 @@ function renderOutline() {
 /* ---------- Property sheet ---------- */
 
 function openProperties(path) {
-  state.selected = path;
   state.view = 'properties';
   state.fieldErrors = new Map();
   state.jsonDraft = undefined;
-  // eslint-disable-next-line no-use-before-define
-  render();
+  selectPath(path);
 }
 
 // Replace the item at `path` with `next`; for the form ([]), its settings (its items stay).
@@ -670,6 +710,7 @@ function render() {
 function receive({ html, selection, editable }) {
   const blockIndex = selection?.blockIndex ?? null;
   const previous = state.form;
+  const blockChanged = blockIndex !== state.live?.blockIndex;
   // A save error is about the document it failed on.
   if (html !== state.live?.html) state.message = '';
   state.live = { html, blockIndex, editable: editable !== false };
@@ -683,6 +724,8 @@ function receive({ html, selection, editable }) {
     state.view = 'outline';
   }
   render();
+  // A click in the Layout view moves DA's caret too; that block may arrive after the click.
+  if (blockChanged) applyCanvasSelection();
 }
 
 async function init() {
@@ -699,9 +742,22 @@ async function init() {
     return;
   }
   state.sdk = sdk;
+  const context = sdk.context || {};
+  const org = context.org || context.owner;
+  const site = context.site || context.repo;
+  state.scope = org && site ? { org, site } : null;
+  state.sync = connectFrame({
+    scope: () => state.scope,
+    onSelect: (message) => {
+      if (normalizeBlock(message.block) !== 'form') return;
+      state.canvasSelection = message;
+      applyCanvasSelection();
+    },
+  });
   state.components = await loadComponents();
   sdk.actions.subscribeLiveDocument(receive);
   render();
+  state.sync.requestSelection();
 }
 
 init();

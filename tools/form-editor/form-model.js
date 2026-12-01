@@ -87,6 +87,15 @@ export const samePath = (a, b) => Array.isArray(a) && Array.isArray(b)
 export const isWithin = (path, ancestor) => ancestor.length <= path.length
   && ancestor.every((v, i) => v === path[i]);
 
+/** The JSON pointer of the item at `path`, e.g. [3, 0] → '/items/3/items/0'. */
+export const pointerOf = (path) => path.map((index) => `/items/${index}`).join('');
+
+/** The path of the item at a JSON `pointer` ('/items/3/items/0' → [3, 0]), or null. */
+export function pathOf(pointer) {
+  if (typeof pointer !== 'string' || !/^(\/items\/\d+)+$/.test(pointer)) return null;
+  return pointer.split('/items/').slice(1).map(Number);
+}
+
 /** Remove the item at `path`. Returns the removed item. */
 export function removeItem(model, path) {
   const [removed] = listAt(model, path.slice(0, -1)).splice(path.at(-1), 1);
