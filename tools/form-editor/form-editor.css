@@ -79,7 +79,7 @@ h2 {
   align-items: center;
   gap: 6px;
   min-height: 30px;
-  padding: 0 4px 0 2px;
+  padding: 0 4px 0 12px;
   border-radius: 6px;
   cursor: pointer;
   user-select: none;
@@ -90,6 +90,7 @@ h2 {
   flex: none;
   width: 16px;
   height: 16px;
+  margin-right: -2px;
 }
 
 .fe-toggle {
