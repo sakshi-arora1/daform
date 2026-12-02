@@ -85,14 +85,15 @@ h2 {
   user-select: none;
 }
 
-.fe-toggle,
 .fe-toggle-spacer {
   flex: none;
-  width: 16px;
-  height: 16px;
+  width: 0;
 }
 
 .fe-toggle {
+  flex: none;
+  width: 16px;
+  height: 16px;
   padding: 0;
   border: 0;
   background: none;

@@ -356,7 +356,7 @@ function renderRow(path, item) {
       onmousedown: (e) => e.preventDefault(),
       onclick: (e) => { e.stopPropagation(); flip(); },
     }, iconFor('chevron') ?? '▸')
-    : h('span', { class: 'fe-toggle-spacer', 'aria-hidden': 'true' });
+    : null;
   const row = h('div', {
     class: `fe-row${selected ? ' is-selected' : ''}`,
     role: 'treeitem',
@@ -371,6 +371,7 @@ function renderRow(path, item) {
     },
     onkeydown: (e) => onRowKey(e, path),
   }, [
+    h('span', { class: 'fe-toggle-spacer', 'aria-hidden': 'true' }),
     toggle,
     icon
       ? h('span', {
