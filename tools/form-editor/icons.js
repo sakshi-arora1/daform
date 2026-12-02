@@ -26,7 +26,7 @@ const NAMES = {
   'form-reset-button': 'refresh',
   captcha: 'lock',
   'form-fragment': 'link',
-  outline: 'treeview', // back to the outline
+  outline: 'S2_Icon_Home_20_N.svg', // back to the outline (home)
   chevron: 'chevronright', // the open/close arrow of a panel row
 };
 
@@ -38,7 +38,8 @@ const FALLBACK = 'abc';
 
 const markup = new Map();
 
-const fileOf = (name) => `s2-icon-${name}-20-n.svg`;
+// A name with an extension is a file name as is.
+const fileOf = (name) => (name.endsWith('.svg') ? name : `s2-icon-${name}-20-n.svg`);
 
 /** Fetch the icons of every component (a failed icon is skipped: the row shows its type). */
 export async function loadIcons(base = ICONS_URL) {

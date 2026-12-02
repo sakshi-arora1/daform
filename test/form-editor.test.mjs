@@ -210,7 +210,7 @@ test('every insertable component gets an outline icon', async () => {
     assert.ok(svg, `${c.id} has an icon`);
     assert.equal(svg.getAttribute('id'), null);
   });
-  assert.ok([...names].every((n) => /^https:\/\/example\.test\/icons\/s2-icon-[a-z]+-20-n\.svg$/.test(n)));
+  assert.ok([...names].every((n) => /^https:\/\/example\.test\/icons\/(s2-icon-[a-z]+-20-n|S2_Icon_[A-Za-z]+_20_N)\.svg$/.test(n)));
   const mapped = components.filter((c) => c.insertable).map((c) => c.id);
   assert.ok(mapped.length > 10);
 });
