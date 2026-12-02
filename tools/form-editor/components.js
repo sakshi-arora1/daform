@@ -12,11 +12,12 @@ export const MODEL_FILES = [
   '_number-input.json', '_date-input.json', '_drop-down.json', '_radio-group.json',
   '_checkbox-group.json', '_checkbox.json', '_file-input.json', '_text.json', '_image.json',
   '_panel.json', '_button.json', '_submit-button.json', '_reset-button.json', '_recaptcha.json',
-  '_fragment.json',
+  '_fragment.json', '_form.json',
 ];
 
-// Components offered by Insert (a fragment needs an AEM form to point to).
-const NOT_INSERTABLE = new Set(['form-fragment']);
+// Components not offered by Insert: a fragment needs an AEM form to point to, and the form
+// is the root, not an item.
+const NOT_INSERTABLE = new Set(['form-fragment', 'form']);
 
 // An item's fieldType (or :type) → component id, for values the models don't use.
 const ALIASES = {
@@ -34,8 +35,8 @@ const ALIASES = {
 };
 const FALLBACK = 'text-input';
 
-// The form itself has no component model; its sheet edits the form's title (the rest in JSON).
-export const FORM_COMPONENT = {
+// The form's own sheet comes from _form.json; this is used if that file can't be loaded.
+const FORM_FALLBACK = {
   id: 'form',
   title: 'Form',
   template: null,
@@ -47,6 +48,10 @@ export const FORM_COMPONENT = {
     },
   ],
 };
+
+/** The component whose sheet edits the form itself. */
+export const formComponent = (components) => components.find((c) => c.id === 'form')
+  ?? FORM_FALLBACK;
 
 /* ---------- Loading ---------- */
 

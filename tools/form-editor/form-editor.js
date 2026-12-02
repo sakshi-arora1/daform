@@ -11,7 +11,7 @@ import {
   plainText, pointerOf, readFormBlock, removeItem, samePath,
 } from './form-model.js';
 import {
-  componentFor, describeItem, FORM_COMPONENT, isShown, loadComponents, newItem, readField, tabsOf,
+  componentFor, describeItem, formComponent, isShown, loadComponents, newItem, readField, tabsOf,
   validateField, writeField,
 } from './components.js';
 
@@ -580,7 +580,7 @@ function renderJson(item, path, disabled) {
     });
   };
   return h('div', { class: 'fe-field', 'data-key': 'field::json' }, [
-    h('label', { for: 'fe-json', class: 'fe-field-label', text: path.length ? 'JSON of this item' : 'JSON of the form settings (its items are kept)' }),
+    h('label', { for: 'fe-json', class: 'fe-field-label', text: path.length ? 'JSON of this item' : 'JSON of the form (including its items)' }),
     textarea,
     disabled ? null : h('div', { class: 'fe-buttons' }, [
       h('button', {
@@ -625,12 +625,13 @@ function renderBreadcrumb(path) {
 
 function renderProperties() {
   const path = state.selected;
-  const item = path ? sheetValue(state.form.model, path) : null;
+  const item = path ? itemAt(state.form.model, path) : null;
   if (!item) {
     state.view = 'outline';
     return renderOutline();
   }
-  const component = path.length ? componentFor(item, state.components) : FORM_COMPONENT;
+  const component = path.length
+    ? componentFor(item, state.components) : formComponent(state.components);
   const fields = component?.fields ?? [];
   const tabs = [...tabsOf(fields), { label: 'JSON', json: true }];
   state.tab = Math.min(state.tab, tabs.length - 1);
