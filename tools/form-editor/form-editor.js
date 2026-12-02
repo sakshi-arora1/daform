@@ -372,7 +372,6 @@ function renderRow(path, item) {
     onkeydown: (e) => onRowKey(e, path),
   }, [
     toggle,
-    h('span', { class: 'fe-grip', 'aria-hidden': 'true' }, iconFor('drag') ?? '⋮⋮'),
     icon
       ? h('span', {
         class: 'fe-icon', title: type, role: 'img', 'aria-label': type,
@@ -405,11 +404,6 @@ function renderOutline() {
     },
     onkeydown: (e) => onRowKey(e, []),
   }, [
-    iconFor('form')
-      ? h('span', {
-        class: 'fe-icon', title: 'Form', role: 'img', 'aria-label': 'Form',
-      }, iconFor('form'))
-      : h('span', { class: 'fe-type', text: 'Form' }),
     h('span', { class: 'fe-label fe-form-title', text: plainText(model.title) || model.name || 'Untitled form' }),
     h('span', { class: 'fe-actions' }, h('button', {
       type: 'button',

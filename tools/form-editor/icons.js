@@ -13,7 +13,7 @@ const NAMES = {
   email: 'email',
   'telephone-input': 'devicephone',
   'date-input': 'calendar',
-  'drop-down': 'select',
+  'drop-down': 'viewlist',
   'radio-group': 'radiobutton',
   'checkbox-group': 'checkbox',
   checkbox: 'checkbox',
@@ -26,8 +26,6 @@ const NAMES = {
   'form-reset-button': 'refresh',
   captcha: 'lock',
   'form-fragment': 'link',
-  form: 'viewlist',
-  drag: 'draghandle', // the row's drag handle
   chevron: 'chevronright', // the open/close arrow of a panel row
 };
 

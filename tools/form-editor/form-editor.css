@@ -150,20 +150,6 @@ h2 {
   background: var(--s2-gray-75, #f3f3f3);
 }
 
-.fe-grip {
-  display: inline-flex;
-  flex: none;
-  width: 16px;
-  color: var(--s2-gray-800, #222);
-  cursor: grab;
-}
-
-.fe-grip svg {
-  width: 16px;
-  height: 16px;
-  fill: currentcolor;
-}
-
 .fe-icon {
   display: inline-flex;
   flex: none;
@@ -183,7 +169,6 @@ h2 {
   white-space: nowrap;
 }
 
-.fe-row.is-selected .fe-grip,
 .fe-row.is-selected .fe-icon,
 .fe-row.is-selected .fe-type {
   color: var(--s2-blue-900, #0f3fd4);
