@@ -90,6 +90,18 @@ test('moves items within and across containers, never into themselves', () => {
   assert.equal(fm.moveItem(model, [2], [2], 0), null);
 });
 
+test('maps item paths to the JSON pointers the Layout view selects by', async () => {
+  const { formItemIds } = await import('../scripts/block-operator-sync.js');
+  assert.equal(fm.pointerOf([1, 0]), '/items/1/items/0');
+  assert.deepEqual(fm.pathOf('/items/1/items/0'), [1, 0]);
+  assert.equal(fm.pathOf('/items/x'), null);
+  assert.equal(fm.pathOf(undefined), null);
+  // A canvas item id round-trips to the tree row it came from.
+  const { idOf, pointerOf } = formItemIds(definition);
+  const id = idOf.get(fm.pointerOf([1, 0]));
+  assert.deepEqual(fm.pathOf(pointerOf.get(id)), [1, 0]);
+});
+
 test('duplicates with unique names and ids, deep', () => {
   const model = structuredClone(definition);
   const path = fm.duplicateItem(model, [1]);
