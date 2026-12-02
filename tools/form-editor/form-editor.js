@@ -647,8 +647,8 @@ function renderBreadcrumb(path) {
   const back = h('button', {
     type: 'button',
     class: 'fe-back',
-    title: 'Back to the outline',
-    'aria-label': 'Back to the outline',
+    title: 'Form outline',
+    'aria-label': 'Form outline',
     onclick: () => {
       state.view = 'outline';
       // eslint-disable-next-line no-use-before-define
