@@ -191,3 +191,26 @@ test('the form has its own component model (_form.json), which Insert does not o
   assert.ok(cm.tabsOf(form.fields)[0].fields.some((f) => f.name === 'title'));
   assert.ok(!components.filter((c) => c.insertable).some((c) => c.id === 'form'));
 });
+
+test('every insertable component gets an outline icon', async () => {
+  const icons = await import('../tools/form-editor/icons.js');
+  const names = new Set();
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    names.add(String(url));
+    return {
+      ok: true,
+      text: async () => '<svg id="icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M0 0"/></svg>',
+    };
+  };
+  await icons.loadIcons('https://example.test/icons/');
+  globalThis.fetch = realFetch;
+  components.filter((c) => c.insertable).forEach((c) => {
+    const svg = icons.iconFor(c.id);
+    assert.ok(svg, `${c.id} has an icon`);
+    assert.equal(svg.getAttribute('id'), null);
+  });
+  assert.ok([...names].every((n) => /^https:\/\/example\.test\/icons\/s2-icon-[a-z]+-20-n\.svg$/.test(n)));
+  const mapped = components.filter((c) => c.insertable).map((c) => c.id);
+  assert.ok(mapped.length > 10);
+});

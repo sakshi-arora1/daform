@@ -14,6 +14,7 @@ import {
   componentFor, describeItem, formComponent, isShown, loadComponents, newItem, readField, tabsOf,
   validateField, writeField,
 } from './components.js';
+import { iconFor, loadIcons } from './icons.js';
 
 const ICONS = {
   add: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>',
@@ -333,6 +334,7 @@ function onRowKey(e, path) {
 
 function renderRow(path, item) {
   const { type, label } = describeItem(item, state.components);
+  const icon = iconFor(componentFor(item, state.components)?.id);
   const selected = samePath(state.selected, path);
   const hasChildren = isContainer(item) && item.items?.length > 0;
   const key = expandKey(item, path);
@@ -372,7 +374,11 @@ function renderRow(path, item) {
   }, [
     toggle,
     h('span', { class: 'fe-grip', text: '⋮⋮', 'aria-hidden': 'true' }),
-    h('span', { class: 'fe-type', text: type }),
+    icon
+      ? h('span', {
+        class: 'fe-icon', title: type, role: 'img', 'aria-label': type,
+      }, icon)
+      : h('span', { class: 'fe-type', text: type }),
     h('span', { class: 'fe-label', text: label || '(untitled)', title: label }),
     actions(path, item),
   ]);
@@ -755,7 +761,7 @@ async function init() {
       applyCanvasSelection();
     },
   });
-  state.components = await loadComponents();
+  [state.components] = await Promise.all([loadComponents(), loadIcons()]);
   sdk.actions.subscribeLiveDocument(receive);
   render();
   state.sync.requestSelection();

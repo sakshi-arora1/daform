@@ -1,0 +1,63 @@
+/*
+ * Form Editor: the component icons of the outline. They are the Spectrum 2 icons DA serves
+ * (https://da.live/img/icons), the set da-live's form editor uses; fetched once, inlined so they
+ * take the text color, and cloned per row.
+ */
+
+export const ICONS_URL = 'https://da.live/img/icons/';
+
+// Component id → S2 icon file name (s2-icon-{name}-20-n.svg).
+const NAMES = {
+  'text-input': 'abc',
+  'multiline-input': 'textparagraph',
+  email: 'email',
+  'telephone-input': 'devicephone',
+  'number-input': 'data',
+  'date-input': 'calendar',
+  'drop-down': 'select',
+  'radio-group': 'radiobutton',
+  'checkbox-group': 'checkbox',
+  checkbox: 'checkbox',
+  'file-input': 'attach',
+  'plain-text': 'text',
+  'form-image': 'image',
+  panel: 'layout',
+  'form-button': 'checkmark',
+  'form-submit-button': 'send',
+  'form-reset-button': 'refresh',
+  captcha: 'lock',
+  'form-fragment': 'link',
+};
+const FALLBACK = 'abc';
+
+const markup = new Map();
+
+const fileOf = (name) => `s2-icon-${name}-20-n.svg`;
+
+/** Fetch the icons of every component (a failed icon is skipped: the row shows its type). */
+export async function loadIcons(base = ICONS_URL) {
+  const names = [...new Set([...Object.values(NAMES), FALLBACK])];
+  await Promise.all(names.filter((name) => !markup.has(name)).map(async (name) => {
+    try {
+      const resp = await fetch(new URL(fileOf(name), base));
+      if (!resp.ok) return;
+      const svg = new DOMParser().parseFromString(await resp.text(), 'image/svg+xml')
+        .querySelector('svg');
+      if (svg) markup.set(name, svg.outerHTML);
+    } catch {
+      // The row falls back to the component's name.
+    }
+  }));
+}
+
+/** The icon of a component as an <svg> element, or null when it isn't loaded. */
+export function iconFor(componentId) {
+  const html = markup.get(NAMES[componentId] ?? FALLBACK);
+  if (!html) return null;
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const svg = template.content.firstElementChild;
+  svg?.removeAttribute('id');
+  svg?.setAttribute('aria-hidden', 'true');
+  return svg;
+}

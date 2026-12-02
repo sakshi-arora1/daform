@@ -152,6 +152,18 @@ h2 {
   cursor: grab;
 }
 
+.fe-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--s2-gray-600, #8f8f8f);
+}
+
+.fe-icon svg {
+  width: 16px;
+  height: 16px;
+  fill: currentcolor;
+}
+
 .fe-type {
   flex: none;
   color: var(--s2-gray-600, #8f8f8f);
