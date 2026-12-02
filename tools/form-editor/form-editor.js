@@ -10,7 +10,7 @@ import {
   readFormBlock, removeItem, samePath,
 } from './form-model.js';
 import {
-  componentFor, describeItem, FORM_COMPONENT, isShown, loadComponents, newItem, readField, tabsOf,
+  componentFor, describeItem, formComponent, isShown, loadComponents, newItem, readField, tabsOf,
   validateField, writeField,
 } from './components.js';
 
@@ -492,13 +492,7 @@ function renderJson(item, path, disabled) {
     }
     state.jsonDraft = undefined;
     edit((model) => {
-      if (path.length) replaceAt(model, path, next);
-      else {
-        // The form's JSON includes its items.
-        Object.keys(model).forEach((key) => { delete model[key]; });
-        Object.assign(model, next);
-        if (!Array.isArray(model.items)) model.items = [];
-      }
+      replaceAt(model, path, next);
       return undefined;
     });
   };
@@ -548,19 +542,20 @@ function renderBreadcrumb(path) {
 
 function renderProperties() {
   const path = state.selected;
-  const item = path ? sheetValue(state.form.model, path) : null;
+  const item = path ? itemAt(state.form.model, path) : null;
   if (!item) {
     state.view = 'outline';
     return renderOutline();
   }
-  const component = path.length ? componentFor(item, state.components) : FORM_COMPONENT;
+  const component = path.length
+    ? componentFor(item, state.components) : formComponent(state.components);
   const fields = component?.fields ?? [];
   const tabs = [...tabsOf(fields), { label: 'JSON', json: true }];
   state.tab = Math.min(state.tab, tabs.length - 1);
   const tab = tabs[state.tab];
   const disabled = !state.live?.editable || state.busy;
   const body = tab.json
-    ? [renderJson(path.length ? item : state.form.model, path, disabled)]
+    ? [renderJson(item, path, disabled)]
     : tab.fields.filter((field) => field?.name && field.component !== 'edit-fragment')
       .filter((field) => isShown(field, item, fields))
       .map((field) => renderField(field, item, path, disabled));

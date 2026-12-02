@@ -57,6 +57,6 @@ Text Input model.
 - Each change rewrites the form JSON (keeping its indentation) and replaces the block with
   `actions.sendHTML(html, { replace: true, expected })`. DA refuses the change if the cursor left
   the block or the document changed meanwhile; the sidebar then shows the error.
-- `components.js` loads the component models from the site
+- `components.js` loads the component models from the site (the form's own sheet is `_form.json`)
   (`/blocks/form/models/form-components/`).
 - Tests: `npm test` (`test/form-editor.test.mjs`).

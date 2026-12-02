@@ -1,0 +1,36 @@
+{
+    "definitions": [
+        {
+            "title": "Form",
+            "id": "form",
+            "plugins": {
+                "xwalk": {
+                    "page": {
+                        "resourceType": "core/fd/components/form/container/v2/container",
+                        "template": {
+                            "jcr:title": "Form"
+                        }
+                    }
+                }
+            }
+        }
+    ],
+    "models": [
+        {
+            "id": "form",
+            "fields": [
+                {
+                    "component": "tab",
+                    "label": "Basic",
+                    "name": "basic"
+                },
+                {
+                    "component": "text",
+                    "name": "title",
+                    "label": "Title",
+                    "valueType": "string"
+                }
+            ]
+        }
+    ]
+}

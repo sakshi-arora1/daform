@@ -171,3 +171,11 @@ test('panel fields follow their conditions', () => {
   assert.equal(cm.isShown(minOccur, { fieldType: 'panel' }, panel.fields), false);
   assert.equal(cm.isShown(minOccur, { fieldType: 'panel', repeatable: true }, panel.fields), true);
 });
+
+test('the form has its own component model (_form.json), which Insert does not offer', () => {
+  const form = cm.formComponent(components);
+  assert.equal(form.file, '_form.json');
+  assert.equal(form.insertable, false);
+  assert.ok(cm.tabsOf(form.fields)[0].fields.some((f) => f.name === 'title'));
+  assert.ok(!components.filter((c) => c.insertable).some((c) => c.id === 'form'));
+});
