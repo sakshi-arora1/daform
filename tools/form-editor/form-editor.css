@@ -103,6 +103,12 @@ h2 {
   transition: transform 0.15s;
 }
 
+.fe-toggle svg {
+  width: 16px;
+  height: 16px;
+  fill: currentcolor;
+}
+
 .fe-toggle.is-open {
   transform: rotate(90deg);
 }

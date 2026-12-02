@@ -12,7 +12,6 @@ const NAMES = {
   'multiline-input': 'textparagraph',
   email: 'email',
   'telephone-input': 'devicephone',
-  'number-input': 'data',
   'date-input': 'calendar',
   'drop-down': 'select',
   'radio-group': 'radiobutton',
@@ -27,6 +26,13 @@ const NAMES = {
   'form-reset-button': 'refresh',
   captcha: 'lock',
   'form-fragment': 'link',
+  form: 'viewlist',
+  chevron: 'chevronright', // the open/close arrow of a panel row
+};
+
+// S2 has no "123" icon: drawn like the ABC one.
+const CUSTOM = {
+  'number-input': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><text x="10" y="13.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="9" font-weight="700">123</text></svg>',
 };
 const FALLBACK = 'abc';
 
@@ -52,7 +58,7 @@ export async function loadIcons(base = ICONS_URL) {
 
 /** The icon of a component as an <svg> element, or null when it isn't loaded. */
 export function iconFor(componentId) {
-  const html = markup.get(NAMES[componentId] ?? FALLBACK);
+  const html = CUSTOM[componentId] ?? markup.get(NAMES[componentId] ?? FALLBACK);
   if (!html) return null;
   const template = document.createElement('template');
   template.innerHTML = html;

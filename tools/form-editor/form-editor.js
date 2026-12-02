@@ -353,10 +353,9 @@ function renderRow(path, item) {
       'aria-label': open ? 'Collapse' : 'Expand',
       'aria-expanded': String(open),
       tabIndex: -1,
-      text: '▸',
       onmousedown: (e) => e.preventDefault(),
       onclick: (e) => { e.stopPropagation(); flip(); },
-    })
+    }, iconFor('chevron') ?? '▸')
     : h('span', { class: 'fe-toggle-spacer', 'aria-hidden': 'true' });
   const row = h('div', {
     class: `fe-row${selected ? ' is-selected' : ''}`,
@@ -406,7 +405,11 @@ function renderOutline() {
     },
     onkeydown: (e) => onRowKey(e, []),
   }, [
-    h('span', { class: 'fe-type', text: 'Form' }),
+    iconFor('form')
+      ? h('span', {
+        class: 'fe-icon', title: 'Form', role: 'img', 'aria-label': 'Form',
+      }, iconFor('form'))
+      : h('span', { class: 'fe-type', text: 'Form' }),
     h('span', { class: 'fe-label fe-form-title', text: plainText(model.title) || model.name || 'Untitled form' }),
     h('span', { class: 'fe-actions' }, h('button', {
       type: 'button',
