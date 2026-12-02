@@ -86,7 +86,7 @@ function expandAncestors(path) {
 /* ---------- Selection sync with the Layout view ---------- */
 
 // Tell the Layout view (blocks/form/formeditor.js) which item is selected; [] is the form.
-function publishSelection() {
+function triggerSelectionEvent() {
   const {
     form, live, sync, selected,
   } = state;
@@ -103,7 +103,7 @@ function selectPath(path) {
   state.canvasSelection = null;
   // eslint-disable-next-line no-use-before-define
   render();
-  publishSelection();
+  triggerSelectionEvent();
 }
 
 // Select the item last clicked in the Layout view, if it's in the form shown here.
@@ -173,7 +173,7 @@ function edit(change) {
       // eslint-disable-next-line no-use-before-define
       receive({ html: result.html, selection: result.selection, editable: result.editable });
     }
-    if (next !== undefined) publishSelection();
+    if (next !== undefined) triggerSelectionEvent();
   });
   return queue;
 }
