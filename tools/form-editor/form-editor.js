@@ -20,9 +20,14 @@ const ICONS = {
   add: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>',
   copy: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M13 7V5.5A1.5 1.5 0 0 0 11.5 4h-6A1.5 1.5 0 0 0 4 5.5v6A1.5 1.5 0 0 0 5.5 13H7" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>',
   wrench: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.7 3.3a4 4 0 0 0-4.9 5.2l-4.4 4.4a1.6 1.6 0 0 0 2.3 2.3l4.4-4.4a4 4 0 0 0 5.2-4.9l-2.5 2.5-2.2-.4-.4-2.2z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>',
+  rules: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 6.2v7.6M5 10h5.5a3 3 0 0 1 3 3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="5" cy="4.6" r="1.7" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="5" cy="15.4" r="1.7" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="13.5" cy="15.4" r="1.7" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>',
   delete: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M8 6V4.5h4V6M6 6l.7 9.5h6.6L14 6M8.5 8.5v4.5M11.5 8.5v4.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   back: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 5l-5 5 5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
+
+// The Rule Editor plugin is opened by its panel id: the title of its library row, lower-cased,
+// with spaces as dashes. Name the row "Rule Editor".
+const RULE_EDITOR_PANEL = 'rule-editor';
 
 const ERRORS = {
   WRONG_SELECTION: 'The caret left the form block. Click in the form and try again.',
@@ -223,10 +228,23 @@ function openInsert(parentPath, index) {
 
 /* ---------- Outline ---------- */
 
+// Selects the item and opens the Rule Editor plugin. The plugin cannot be told which item this
+// is yet (showPanel carries only the panel id), so the author picks it there.
+function openRuleEditor(path) {
+  state.selected = path;
+  if (typeof state.sdk?.actions?.showPanel === 'function') {
+    state.sdk.actions.showPanel(RULE_EDITOR_PANEL);
+    // eslint-disable-next-line no-use-before-define
+    render();
+  } else {
+    setMessage('This version of DA can’t open the Rule Editor from an extension.');
+  }
+}
+
 function actions(path, item) {
   const disabled = !state.live?.editable || state.busy;
-  const button = (icon, label, onclick) => h('button', {
-    type: 'button', class: `fe-action fe-action-${icon}`, title: label, 'aria-label': label, disabled, tabIndex: -1, icon, onclick: (e) => { e.stopPropagation(); onclick(); },
+  const button = (icon, label, onclick, off = disabled) => h('button', {
+    type: 'button', class: `fe-action fe-action-${icon}`, title: label, 'aria-label': label, disabled: off, tabIndex: -1, icon, onclick: (e) => { e.stopPropagation(); onclick(); },
   });
   const container = isContainer(item);
   return h('span', { class: 'fe-actions' }, [
@@ -237,6 +255,8 @@ function actions(path, item) {
       // eslint-disable-next-line no-use-before-define
       openProperties(path);
     }),
+    // Opening the Rule Editor changes nothing here, so it works on a read-only page too.
+    button('rules', 'Rules', () => openRuleEditor(path), false),
     button('delete', 'Delete', () => edit((model) => {
       removeItem(model, path);
       return null;
