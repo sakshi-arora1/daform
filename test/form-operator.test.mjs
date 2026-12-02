@@ -2,6 +2,8 @@
 // Run: npm test
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 
 let operator;
@@ -62,4 +64,56 @@ test('outline renders directly into the container, without a shadow root', () =>
   handle.unmount();
   assert.equal(container.children.length, 0);
   instance.destroy();
+});
+
+['drop-down', 'checkbox-group', 'radio-group', 'checkbox', 'file-input'].forEach((fieldType) => {
+  test(`model inspector renders and saves ${fieldType} controls`, async () => {
+    const { createModelInspector, loadModel, modelFileFor } = await import('../tools/block-operators/form-inspector.js');
+    globalThis.CSS = { escape: (value) => value };
+    globalThis.fetch = async (url) => ({
+      ok: true,
+      json: async () => JSON.parse(await readFile(fileURLToPath(url), 'utf8')),
+    });
+    let item = {
+      fieldType, name: 'choice', enum: ['a', 'b'], enumNames: ['Alpha', 'Beta'], default: 'b',
+    };
+    const root = document.createElement('div');
+    document.body.append(root);
+    await loadModel(modelFileFor(item));
+    let saves = 0;
+    const inspector = createModelInspector(root, {
+      getItem: () => ({ item, pointer: '/items/0' }),
+      editable: () => true,
+      commitItem: async (pointer, next) => {
+        assert.equal(pointer, '/items/0');
+        saves += 1;
+        item = next;
+        inspector.render();
+        return { ok: true };
+      },
+    });
+    inspector.render();
+    await new Promise((resolve) => { setImmediate(resolve); });
+    if (fieldType === 'checkbox') {
+      assert.equal(root.querySelector('.form-options-editor'), null);
+      assert.ok(root.querySelector('[data-key="checkedValue"] input'));
+    } else if (fieldType === 'file-input') {
+      assert.equal(root.querySelector('.form-options-editor'), null);
+      [...root.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent === 'Validation').click();
+      assert.ok(root.querySelector('[data-key="accept"] textarea'), 'unrelated multi-text field unchanged');
+    } else {
+      assert.equal(root.querySelectorAll('.option-row').length, 2);
+      assert.equal(root.querySelector('[data-key="enumNames"]'), null);
+      root.querySelector('[aria-label="Move option 2"]').dispatchEvent(new window.KeyboardEvent('keydown', {
+        key: 'ArrowUp', bubbles: true, cancelable: true,
+      }));
+      await new Promise((resolve) => { setImmediate(resolve); });
+      assert.equal(saves, 1, 'one atomic update for both arrays');
+      assert.deepEqual(item.enum, ['b', 'a']);
+      assert.deepEqual(item.enumNames, ['Beta', 'Alpha']);
+      assert.equal(item.default, 'b');
+      assert.equal(document.activeElement.getAttribute('aria-label'), 'Move option 1');
+    }
+    root.remove();
+  });
 });

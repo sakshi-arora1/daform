@@ -15,6 +15,7 @@ import {
   validateField, writeField,
 } from './components.js';
 import { iconFor, loadIcons } from './icons.js';
+import { createOptionsEditor, hasOptionFields, OPTIONS_EDITOR_CSS } from '../../scripts/form-options-editor.js';
 
 const ICONS = {
   add: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>',
@@ -58,6 +59,9 @@ const state = {
 
 const app = document.getElementById('app');
 const dialog = document.getElementById('insert-dialog');
+const optionsStyle = document.createElement('style');
+optionsStyle.textContent = OPTIONS_EDITOR_CSS;
+document.head.append(optionsStyle);
 
 /* ---------- DOM helper ---------- */
 
@@ -153,10 +157,10 @@ function setMessage(message) {
 function edit(change) {
   queue = queue.then(async () => {
     const { form, live, sdk } = state;
-    if (!form?.model || !live?.editable) return;
+    if (!form?.model || !live?.editable) return { ok: false, error: 'READ_ONLY' };
     const model = structuredClone(form.model);
     const next = change(model);
-    if (next === false) return;
+    if (next === false) return { ok: false, error: 'CANCELLED' };
     state.busy = true;
     let result;
     try {
@@ -170,7 +174,7 @@ function edit(change) {
     state.busy = false;
     if (!result?.ok) {
       setMessage(`Could not save: ${ERRORS[result?.error] ?? result?.message ?? result?.error ?? 'unknown error'}`);
-      return;
+      return result ?? { ok: false, error: 'unknown error' };
     }
     state.message = '';
     if (next !== undefined) state.selected = next;
@@ -180,6 +184,7 @@ function edit(change) {
       receive({ html: result.html, selection: result.selection, editable: result.editable });
     }
     if (next !== undefined) triggerSelectionEvent();
+    return result;
   });
   return queue;
 }
@@ -676,11 +681,20 @@ function renderProperties() {
   state.tab = Math.min(state.tab, tabs.length - 1);
   const tab = tabs[state.tab];
   const disabled = !state.live?.editable || state.busy;
+  const pairedOptions = hasOptionFields(tab.fields ?? []);
   const body = tab.json
     ? [renderJson(item, path, disabled)]
     : tab.fields.filter((field) => field?.name && field.component !== 'edit-fragment')
       .filter((field) => isShown(field, item, fields))
-      .map((field) => renderField(field, item, path, disabled));
+      .filter((field) => !pairedOptions || field.name !== 'enumNames')
+      .map((field) => (pairedOptions && field.name === 'enum'
+        ? createOptionsEditor(document, item, {
+          disabled,
+          commit: (patch) => edit((model) => {
+            const current = sheetValue(model, path);
+            replaceAt(model, path, { ...current, ...patch });
+          }),
+        }) : renderField(field, item, path, disabled)));
   return h('div', { class: 'fe-properties' }, [
     // eslint-disable-next-line no-use-before-define
     renderBreadcrumb(path),

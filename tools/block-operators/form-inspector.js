@@ -4,6 +4,7 @@
  * `tab` fields, `...` references resolved). Mirrors the Block Inspector of the formeditor app.
  */
 import { createElement as h, plainText } from './shared.js';
+import { createOptionsEditor, hasOptionFields, OPTIONS_EDITOR_CSS } from '../../scripts/form-options-editor.js';
 
 const MODELS_URL = new URL('../../blocks/form/models/form-components/', import.meta.url);
 
@@ -375,6 +376,7 @@ function renderJson(doc, item, ctx) {
 }
 
 export const INSPECTOR_CSS = `
+${OPTIONS_EDITOR_CSS}
 .bo-inspector-head { padding: 4px 0 8px; }
 .bo-inspector-head h2 { margin: 0; font-size: 16px; }
 .bo-inspector-sub, .help, .bo-note { margin: 0; color: var(--s2-gray-600, #8f8f8f); font-size: 12px; }
@@ -509,10 +511,16 @@ export function createModelInspector(root, opts) {
     if (!model) body = [h(doc, 'p', { class: 'bo-note', text: 'Loading the component model…' })];
     else if (active.json) body = [renderJson(doc, item, ctx)];
     else {
+      const pairedOptions = hasOptionFields(active.fields);
       body = active.fields
         .filter((field) => field.name && !HIDDEN.has(field.component))
         .filter((field) => isShown(field.condition, item, model.fields))
-        .map((field) => renderField(doc, field, item, ctx));
+        .filter((field) => !pairedOptions || field.name !== 'enumNames')
+        .map((field) => (pairedOptions && field.name === 'enum'
+          ? createOptionsEditor(doc, item, {
+            disabled,
+            commit: (patch) => commit({ ...renderedItem, ...patch }),
+          }) : renderField(doc, field, item, ctx)));
     }
 
     const tabButtons = tabs.map((tab, index) => h(doc, 'button', {

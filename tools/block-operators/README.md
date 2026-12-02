@@ -125,6 +125,13 @@ Hook points (DA only; without them DA behaves as before):
     `richtext` (plain textarea), `date-time`; `datasource-bindref`, `aem-content` and `reference` fall back to a
     text input, `container` shows its label as a note, `edit-fragment` is hidden. `condition` (json-logic `===`,
     `!==`, `and`, `or`, `!`, `var`) and `required` / `validation.regExp` are honoured.
+  - Exception: dropdown, checkbox-group and radio-group options use paired **Data value** /
+    **Display label** rows with a right-hand drag handle and bin icon, plus **Add option**.
+    Drag the handle to reorder, or focus it and press Up/Down arrow keys. Values and labels
+    move together without changing defaults or value types. Blank display labels
+    fall back to data values. Standalone checkboxes keep their checked/unchecked controls.
+    Unequal arrays or unsupported legacy values are left unchanged with a warning to use the
+    JSON tab. The [Form Editor](../form-editor/README.md#property-sheet) uses the same row editor.
 
 ## Layout view (no contract)
 
