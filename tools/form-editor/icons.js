@@ -27,6 +27,7 @@ const NAMES = {
   captcha: 'lock',
   'form-fragment': 'link',
   form: 'viewlist',
+  drag: 'draghandle', // the row's drag handle
   chevron: 'chevronright', // the open/close arrow of a panel row
 };
 

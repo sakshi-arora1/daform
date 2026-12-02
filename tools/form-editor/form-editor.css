@@ -124,6 +124,7 @@ h2 {
 
 .fe-row.is-selected {
   background: var(--s2-blue-100, #e5f0fe);
+  color: var(--s2-blue-900, #0f3fd4);
 }
 
 .fe-row.is-dragging {
@@ -150,12 +151,17 @@ h2 {
 }
 
 .fe-grip {
+  display: inline-flex;
   flex: none;
-  width: 12px;
-  color: var(--s2-gray-400, #c6c6c6);
-  font-size: 11px;
-  letter-spacing: -2px;
+  width: 16px;
+  color: var(--s2-gray-800, #222);
   cursor: grab;
+}
+
+.fe-grip svg {
+  width: 16px;
+  height: 16px;
+  fill: currentcolor;
 }
 
 .fe-icon {
@@ -175,6 +181,12 @@ h2 {
   color: var(--s2-gray-600, #8f8f8f);
   font-size: 11px;
   white-space: nowrap;
+}
+
+.fe-row.is-selected .fe-grip,
+.fe-row.is-selected .fe-icon,
+.fe-row.is-selected .fe-type {
+  color: var(--s2-blue-900, #0f3fd4);
 }
 
 .fe-label {

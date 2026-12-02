@@ -372,7 +372,7 @@ function renderRow(path, item) {
     onkeydown: (e) => onRowKey(e, path),
   }, [
     toggle,
-    h('span', { class: 'fe-grip', text: '⋮⋮', 'aria-hidden': 'true' }),
+    h('span', { class: 'fe-grip', 'aria-hidden': 'true' }, iconFor('drag') ?? '⋮⋮'),
     icon
       ? h('span', {
         class: 'fe-icon', title: type, role: 'img', 'aria-label': type,
