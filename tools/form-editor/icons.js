@@ -26,7 +26,7 @@ const NAMES = {
   'form-reset-button': 'refresh',
   captcha: 'lock',
   'form-fragment': 'link',
-  outline: 'S2_Icon_Home_20_N.svg', // back to the outline (home)
+  outline: 'treeview', // back to the outline (home)
   chevron: 'chevronright', // the open/close arrow of a panel row
 };
 
