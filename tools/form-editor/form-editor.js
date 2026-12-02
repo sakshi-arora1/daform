@@ -624,7 +624,22 @@ function renderBreadcrumb(path) {
         onclick: () => openProperties(crumb.path),
       }));
   });
-  return h('nav', { class: 'fe-breadcrumb', 'aria-label': 'Hierarchy' }, h('ol', {}, items));
+  const back = h('button', {
+    type: 'button',
+    class: 'fe-back',
+    title: 'Back to the outline',
+    'aria-label': 'Back to the outline',
+    onclick: () => {
+      state.view = 'outline';
+      // eslint-disable-next-line no-use-before-define
+      render();
+    },
+  }, iconFor('outline'));
+  if (!back.firstChild) back.innerHTML = ICONS.back;
+  return h('div', { class: 'fe-crumbbar' }, [
+    back,
+    h('nav', { class: 'fe-breadcrumb', 'aria-label': 'Hierarchy' }, h('ol', {}, items)),
+  ]);
 }
 
 function renderProperties() {
@@ -650,22 +665,7 @@ function renderProperties() {
     // eslint-disable-next-line no-use-before-define
     renderBreadcrumb(path),
     h('div', { class: 'fe-props-head' }, [
-      h('button', {
-        type: 'button',
-        class: 'fe-back',
-        title: 'Back to the outline',
-        'aria-label': 'Back to the outline',
-        icon: 'back',
-        onclick: () => {
-          state.view = 'outline';
-          // eslint-disable-next-line no-use-before-define
-          render();
-        },
-      }),
-      h('div', {}, [
-        h('h2', { text: component?.title ?? item.fieldType ?? 'Item' }),
-        h('p', { class: 'fe-muted', text: path.length ? describeItem(item, state.components).label : plainText(item.title) }),
-      ]),
+      h('h2', { text: component?.title ?? item.fieldType ?? 'Item' }),
     ]),
     h('div', { class: 'fe-tabs', role: 'tablist' }, tabs.map((t, i) => h('button', {
       type: 'button',

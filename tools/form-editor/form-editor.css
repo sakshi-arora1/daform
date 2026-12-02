@@ -79,7 +79,7 @@ h2 {
   align-items: center;
   gap: 6px;
   min-height: 30px;
-  padding: 0 4px 0 2px;
+  padding: 0 4px 0 8px;
   border-radius: 6px;
   cursor: pointer;
   user-select: none;
@@ -241,12 +241,23 @@ h2 {
 
 /* ---------- Property sheet ---------- */
 
+.fe-crumbbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-bottom: 4px;
+}
+
+.fe-breadcrumb {
+  min-width: 0;
+}
+
 .fe-breadcrumb ol {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   margin: 0;
-  padding: 0 0 4px;
+  padding: 0;
   list-style: none;
   font-size: 12px;
 }
