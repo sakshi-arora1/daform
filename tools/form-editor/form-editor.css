@@ -228,6 +228,24 @@ h2 {
   cursor: default;
 }
 
+.fe-back {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--s2-gray-300, #d5d5d5);
+  background: var(--s2-gray-50, #fff);
+  color: var(--s2-gray-800, #222);
+}
+
+.fe-back:hover {
+  border-color: var(--s2-gray-500, #b1b1b1);
+}
+
+.fe-back:focus-visible {
+  outline: 2px solid var(--s2-blue-800, #3b63fb);
+  outline-offset: 1px;
+}
+
 .fe-action:hover:not(:disabled),
 .fe-back:hover {
   background: var(--s2-gray-200, #e1e1e1);
