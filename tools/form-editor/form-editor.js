@@ -14,6 +14,7 @@ import {
   componentFor, describeItem, formComponent, isShown, loadComponents, newItem, readField, tabsOf,
   validateField, writeField,
 } from './components.js';
+import { iconFor, loadIcons } from './icons.js';
 
 const ICONS = {
   add: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>',
@@ -333,6 +334,7 @@ function onRowKey(e, path) {
 
 function renderRow(path, item) {
   const { type, label } = describeItem(item, state.components);
+  const icon = iconFor(componentFor(item, state.components)?.id);
   const selected = samePath(state.selected, path);
   const hasChildren = isContainer(item) && item.items?.length > 0;
   const key = expandKey(item, path);
@@ -351,11 +353,10 @@ function renderRow(path, item) {
       'aria-label': open ? 'Collapse' : 'Expand',
       'aria-expanded': String(open),
       tabIndex: -1,
-      text: '▸',
       onmousedown: (e) => e.preventDefault(),
       onclick: (e) => { e.stopPropagation(); flip(); },
-    })
-    : h('span', { class: 'fe-toggle-spacer', 'aria-hidden': 'true' });
+    }, iconFor('chevron') ?? '▸')
+    : null;
   const row = h('div', {
     class: `fe-row${selected ? ' is-selected' : ''}`,
     role: 'treeitem',
@@ -370,9 +371,13 @@ function renderRow(path, item) {
     },
     onkeydown: (e) => onRowKey(e, path),
   }, [
+    h('span', { class: 'fe-toggle-spacer', 'aria-hidden': 'true' }),
     toggle,
-    h('span', { class: 'fe-grip', text: '⋮⋮', 'aria-hidden': 'true' }),
-    h('span', { class: 'fe-type', text: type }),
+    icon
+      ? h('span', {
+        class: 'fe-icon', title: type, role: 'img', 'aria-label': type,
+      }, icon)
+      : h('span', { class: 'fe-type', text: type }),
     h('span', { class: 'fe-label', text: label || '(untitled)', title: label }),
     actions(path, item),
   ]);
@@ -400,7 +405,6 @@ function renderOutline() {
     },
     onkeydown: (e) => onRowKey(e, []),
   }, [
-    h('span', { class: 'fe-type', text: 'Form' }),
     h('span', { class: 'fe-label fe-form-title', text: plainText(model.title) || model.name || 'Untitled form' }),
     h('span', { class: 'fe-actions' }, h('button', {
       type: 'button',
@@ -620,7 +624,22 @@ function renderBreadcrumb(path) {
         onclick: () => openProperties(crumb.path),
       }));
   });
-  return h('nav', { class: 'fe-breadcrumb', 'aria-label': 'Hierarchy' }, h('ol', {}, items));
+  const back = h('button', {
+    type: 'button',
+    class: 'fe-back',
+    title: 'Back to the outline',
+    'aria-label': 'Back to the outline',
+    onclick: () => {
+      state.view = 'outline';
+      // eslint-disable-next-line no-use-before-define
+      render();
+    },
+  }, iconFor('outline'));
+  if (!back.firstChild) back.innerHTML = ICONS.back;
+  return h('div', { class: 'fe-crumbbar' }, [
+    back,
+    h('nav', { class: 'fe-breadcrumb', 'aria-label': 'Hierarchy' }, h('ol', {}, items)),
+  ]);
 }
 
 function renderProperties() {
@@ -646,22 +665,7 @@ function renderProperties() {
     // eslint-disable-next-line no-use-before-define
     renderBreadcrumb(path),
     h('div', { class: 'fe-props-head' }, [
-      h('button', {
-        type: 'button',
-        class: 'fe-back',
-        title: 'Back to the outline',
-        'aria-label': 'Back to the outline',
-        icon: 'back',
-        onclick: () => {
-          state.view = 'outline';
-          // eslint-disable-next-line no-use-before-define
-          render();
-        },
-      }),
-      h('div', {}, [
-        h('h2', { text: component?.title ?? item.fieldType ?? 'Item' }),
-        h('p', { class: 'fe-muted', text: path.length ? describeItem(item, state.components).label : plainText(item.title) }),
-      ]),
+      h('h2', { text: component?.title ?? item.fieldType ?? 'Item' }),
     ]),
     h('div', { class: 'fe-tabs', role: 'tablist' }, tabs.map((t, i) => h('button', {
       type: 'button',
@@ -755,7 +759,7 @@ async function init() {
       applyCanvasSelection();
     },
   });
-  state.components = await loadComponents();
+  [state.components] = await Promise.all([loadComponents(), loadIcons()]);
   sdk.actions.subscribeLiveDocument(receive);
   render();
   state.sync.requestSelection();
