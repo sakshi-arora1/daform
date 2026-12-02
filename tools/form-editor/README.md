@@ -24,6 +24,9 @@ Reload the editor, open **Form Editor** from the sidebar, and place the cursor i
     of a panel (on a panel's row). An empty form shows **Add a component** instead.
   - **Duplicate** inserts a copy after the item, with new names (and ids) for it and its items.
   - **Wrench** opens the item's property sheet (also: double-click, or Enter).
+  - **Rules** selects the item and opens the Rule Editor plugin. The site's `library` sheet needs a
+    row titled `Rule Editor` for it (the panel id is the title in lower case, with dashes for
+    spaces). The plugin does not yet receive which item was chosen, so pick it in its field list.
   - **Dustbin** deletes the item (also: Delete).
 - Drag a row to move the item: onto the top or bottom half of a row to place it before or after,
   onto the middle of a panel to move it inside. Alt+↑ / Alt+↓ moves the focused row.
