@@ -45,6 +45,15 @@ changes. Model fields map to the item's AF JSON:
 - standard AF properties (`name`, `required`, `placeholder`, `default`, `enum`, `description`, …)
   stay top-level; any other field goes under `properties`. Empty values remove the property.
 
+Dropdown, checkbox-group and radio-group **Options** use paired **Data value** / **Display label**
+rows in both this sidebar and the Block Inspector. **Add option**, **Remove**, **Move up** and
+**Move down** save the pair together, keeping `enum`, `enumNames`, value types and default selections.
+The controls work with keyboard navigation; focus follows a moved row. An omitted or cleared
+display label falls back to its data value (cleared labels use `null` in `enumNames`). Other
+multi-value fields retain their one-value-per-line editor, and standalone checkboxes retain their
+checked/unchecked value controls. Unsupported legacy values or unequal option-array lengths show
+a warning and remain untouched; use the **JSON** tab to correct them.
+
 An item's component is chosen by its `:type`, then its `fieldType` (`text`, `select`, `tel`,
 `text-area`, `date`, `file`, … are accepted too); buttons by `buttonType`. Unknown types use the
 Text Input model.

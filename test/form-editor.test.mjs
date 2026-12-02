@@ -214,3 +214,69 @@ test('every insertable component gets an outline icon', async () => {
   const mapped = components.filter((c) => c.insertable).map((c) => c.id);
   assert.ok(mapped.length > 10);
 });
+
+test('sidebar saves paired options atomically through the DA document bridge', async () => {
+  document.body.innerHTML = '<div id="app"></div><dialog id="insert-dialog"></dialog>';
+  globalThis.CSS = { escape: (value) => value };
+  // There is no parent DA frame in this test, so no broadcast transport is needed.
+  globalThis.BroadcastChannel = undefined;
+  const initial = {
+    items: [{
+      fieldType: 'drop-down',
+      name: 'choice',
+      enum: ['a', 'b'],
+      enumNames: ['Alpha', 'Beta'],
+      default: 'b',
+    }],
+  };
+  let live = {
+    html: docHtml(JSON.stringify(initial)),
+    selection: { blockIndex: 1 },
+    editable: true,
+  };
+  let receive;
+  const saved = [];
+  globalThis.formEditorTestSdk = {
+    capabilities: { liveDocument: 1 },
+    actions: {
+      subscribeLiveDocument: (callback) => { receive = callback; callback(live); },
+      sendHTML: async (html, options) => {
+        saved.push({ html, options });
+        const code = new DOMParser().parseFromString(html, 'text/html').querySelector('code').textContent;
+        live = { ...live, html: docHtml(code) };
+        return { ok: true, ...live };
+      },
+    },
+  };
+  // Replace only the remote SDK import; exercise the real sidebar and local dependencies.
+  const url = new URL('../tools/form-editor/form-editor.js', import.meta.url);
+  const source = (await readFile(url, 'utf8'))
+    .replace("import DA_SDK from 'https://da.live/nx/utils/sdk.js';", 'const DA_SDK = globalThis.formEditorTestSdk;')
+    .replace(/from '(\.\.?\/[^']+)'/g, (match, relative) => `from '${new URL(relative, url).href}'`);
+  await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+  const settle = () => new Promise((resolve) => { setImmediate(resolve); });
+  await settle();
+  const row = document.querySelector('.fe-row[data-key="row:0"]');
+  assert.ok(row);
+  row.dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true }));
+  assert.equal(document.querySelectorAll('.option-row').length, 2);
+  document.querySelector('[aria-label="Move up option 2"]').click();
+  await settle();
+  assert.equal(saved.length, 1);
+  assert.deepEqual(saved[0].options.expected, {
+    html: docHtml(JSON.stringify(initial)), blockIndex: 1,
+  });
+  const next = fm.readFormBlock(live.html, 1).model.items[0];
+  assert.deepEqual(next.enum, ['b', 'a']);
+  assert.deepEqual(next.enumNames, ['Beta', 'Alpha']);
+  assert.equal(next.default, 'b');
+  assert.equal(document.activeElement.getAttribute('aria-label'), 'Data value 1');
+
+  live = { ...live, editable: false };
+  receive(live);
+  document.querySelector('.form-options-editor button').click();
+  await settle();
+  assert.equal(saved.length, 1, 'read-only does not save');
+  assert.ok(document.querySelector('.form-options-editor').disabled);
+  delete globalThis.formEditorTestSdk;
+});
