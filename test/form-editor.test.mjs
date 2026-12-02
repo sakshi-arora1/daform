@@ -260,7 +260,9 @@ test('sidebar saves paired options atomically through the DA document bridge', a
   assert.ok(row);
   row.dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true }));
   assert.equal(document.querySelectorAll('.option-row').length, 2);
-  document.querySelector('[aria-label="Move up option 2"]').click();
+  document.querySelector('[aria-label="Move option 2"]').dispatchEvent(new window.KeyboardEvent('keydown', {
+    key: 'ArrowUp', bubbles: true, cancelable: true,
+  }));
   await settle();
   assert.equal(saved.length, 1);
   assert.deepEqual(saved[0].options.expected, {
@@ -270,7 +272,7 @@ test('sidebar saves paired options atomically through the DA document bridge', a
   assert.deepEqual(next.enum, ['b', 'a']);
   assert.deepEqual(next.enumNames, ['Beta', 'Alpha']);
   assert.equal(next.default, 'b');
-  assert.equal(document.activeElement.getAttribute('aria-label'), 'Data value 1');
+  assert.equal(document.activeElement.getAttribute('aria-label'), 'Move option 1');
 
   live = { ...live, editable: false };
   receive(live);

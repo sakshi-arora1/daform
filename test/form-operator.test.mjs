@@ -104,13 +104,15 @@ test('outline renders directly into the container, without a shadow root', () =>
     } else {
       assert.equal(root.querySelectorAll('.option-row').length, 2);
       assert.equal(root.querySelector('[data-key="enumNames"]'), null);
-      root.querySelector('[aria-label="Move up option 2"]').click();
+      root.querySelector('[aria-label="Move option 2"]').dispatchEvent(new window.KeyboardEvent('keydown', {
+        key: 'ArrowUp', bubbles: true, cancelable: true,
+      }));
       await new Promise((resolve) => { setImmediate(resolve); });
       assert.equal(saves, 1, 'one atomic update for both arrays');
       assert.deepEqual(item.enum, ['b', 'a']);
       assert.deepEqual(item.enumNames, ['Beta', 'Alpha']);
       assert.equal(item.default, 'b');
-      assert.equal(document.activeElement.getAttribute('aria-label'), 'Data value 1');
+      assert.equal(document.activeElement.getAttribute('aria-label'), 'Move option 1');
     }
     root.remove();
   });
