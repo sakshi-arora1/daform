@@ -155,7 +155,7 @@ host (`scripts/block-operator-sync.js`):
 - Message: `{ type: 'block-operator-select', org, site, path?, blockIndex, block, itemId, source }`
   (`source`: `outline`, `inspector` or `preview`).
 - Only the iframe connection and its required message/id helpers are extracted to
-  `tools/formeditor/block-operator-sync.js`. The scripts entry point re-exports these helpers
+  `tools/form-editor/block-operator-sync.js`. The scripts entry point re-exports these helpers
   for existing consumers and retains outline registration and relaying.
 - Outline (da.live page): a selection in the tree, or the caret moving to another item, is posted to the page's
   site iframes (`https://{ref}--{site}--{org}.preview.da.live`, `aem.page`, `aem.live`, or a local server), with their
