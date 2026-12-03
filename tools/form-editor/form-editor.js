@@ -47,7 +47,6 @@ const state = {
   selected: null, // path of the selected item
   tab: 0,
   fieldErrors: new Map(),
-  jsonDraft: undefined,
   message: '',
   busy: false,
   drag: null, // { from: path }
@@ -134,7 +133,6 @@ function applyCanvasSelection() {
   if (state.view === 'properties') {
     state.tab = 0;
     state.fieldErrors = new Map();
-    state.jsonDraft = undefined;
   }
   // eslint-disable-next-line no-use-before-define
   render();
@@ -463,7 +461,6 @@ function renderOutline() {
 function openProperties(path) {
   state.view = 'properties';
   state.fieldErrors = new Map();
-  state.jsonDraft = undefined;
   selectPath(path);
 }
 
@@ -585,51 +582,6 @@ function renderField(field, item, path, disabled) {
   ]);
 }
 
-function renderJson(item, path, disabled) {
-  const textarea = h('textarea', {
-    id: 'fe-json',
-    class: 'nx-input fe-code',
-    spellcheck: false,
-    disabled,
-    value: state.jsonDraft ?? JSON.stringify(item, null, 2),
-    oninput: (e) => { state.jsonDraft = e.target.value; },
-  });
-  const apply = () => {
-    let next;
-    try {
-      next = JSON.parse(textarea.value);
-      if (!next || typeof next !== 'object' || Array.isArray(next)) throw new Error('The JSON must be an object.');
-    } catch (error) {
-      setMessage(`Invalid JSON: ${error.message}`);
-      return;
-    }
-    state.jsonDraft = undefined;
-    edit((model) => {
-      replaceAt(model, path, next);
-      return undefined;
-    });
-  };
-  return h('div', { class: 'fe-field', 'data-key': 'field::json' }, [
-    h('label', { for: 'fe-json', class: 'fe-field-label', text: path.length ? 'JSON of this item' : 'JSON of the form (including its items)' }),
-    textarea,
-    disabled ? null : h('div', { class: 'fe-buttons' }, [
-      h('button', {
-        type: 'button',
-        class: 'nx-action-btn',
-        text: 'Reset',
-        onclick: () => {
-          state.jsonDraft = undefined;
-          // eslint-disable-next-line no-use-before-define
-          render();
-        },
-      }),
-      h('button', {
-        type: 'button', class: 'nx-btn-accent', text: 'Apply', onclick: apply,
-      }),
-    ]),
-  ]);
-}
-
 // Form › Panel › … › this item: each ancestor opens its own property sheet.
 function renderBreadcrumb(path) {
   const { model } = state.form;
@@ -678,24 +630,22 @@ function renderProperties() {
   const component = path.length
     ? componentFor(item, state.components) : formComponent(state.components);
   const fields = component?.fields ?? [];
-  const tabs = [...tabsOf(fields), { label: 'JSON', json: true }];
-  state.tab = Math.min(state.tab, tabs.length - 1);
-  const tab = tabs[state.tab];
+  const tabs = tabsOf(fields);
+  state.tab = Math.max(0, Math.min(state.tab, tabs.length - 1));
+  const tab = tabs[state.tab] ?? { fields: [] };
   const disabled = !state.live?.editable || state.busy;
   const pairedOptions = hasOptionFields(tab.fields ?? []);
-  const body = tab.json
-    ? [renderJson(item, path, disabled)]
-    : tab.fields.filter((field) => field?.name && field.component !== 'edit-fragment')
-      .filter((field) => isShown(field, item, fields))
-      .filter((field) => !pairedOptions || field.name !== 'enumNames')
-      .map((field) => (pairedOptions && field.name === 'enum'
-        ? createOptionsEditor(document, item, {
-          disabled,
-          commit: (patch) => edit((model) => {
-            const current = sheetValue(model, path);
-            replaceAt(model, path, { ...current, ...patch });
-          }),
-        }) : renderField(field, item, path, disabled)));
+  const body = tab.fields.filter((field) => field?.name && field.component !== 'edit-fragment')
+    .filter((field) => isShown(field, item, fields))
+    .filter((field) => !pairedOptions || field.name !== 'enumNames')
+    .map((field) => (pairedOptions && field.name === 'enum'
+      ? createOptionsEditor(document, item, {
+        disabled,
+        commit: (patch) => edit((model) => {
+          const current = sheetValue(model, path);
+          replaceAt(model, path, { ...current, ...patch });
+        }),
+      }) : renderField(field, item, path, disabled)));
   return h('div', { class: 'fe-properties' }, [
     // eslint-disable-next-line no-use-before-define
     renderBreadcrumb(path),
