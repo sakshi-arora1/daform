@@ -5,13 +5,13 @@
 import {
   SELECT_MESSAGE, GET_SELECTION_MESSAGE, isSelectMessage, normalizeBlock, sameSelection,
   sameSite, rateLimiter,
-} from '../tools/formeditor/block-operator-sync.js';
+} from '../tools/form-editor/block-operator-sync.js';
 
 export {
   SELECT_MESSAGE, GET_SELECTION_MESSAGE, CHANNEL_NAME, MAX_MESSAGES_PER_SECOND,
   isDaOrigin, sameSite, isSelectMessage, normalizeBlock, sameSelection, rateLimiter,
   formItemIds, parentOrigin, connectFrame,
-} from '../tools/formeditor/block-operator-sync.js';
+} from '../tools/form-editor/block-operator-sync.js';
 
 const DEV_HOST = /^(?:localhost|127\.0\.0\.1)$/;
 const SITE_HOST = /^[a-z0-9-]+--([a-z0-9-]+)--([a-z0-9-]+)\.(?:preview\.da\.live|aem\.page|aem\.live)$/;
