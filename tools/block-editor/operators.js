@@ -1,5 +1,5 @@
 import { normalizeBlockName } from './fields.js';
-import { connectFrame } from '../../scripts/block-operator-sync.js';
+import { connectFrame } from '../formeditor/block-operator-sync.js';
 
 const modules = new Map();
 
@@ -68,7 +68,7 @@ const fail = (error, message) => ({ ok: false, error, message });
  * Hosts the `inspector` contract of block operators for the selected block.
  * `sync` receives the selected block, or null; `onChange` fires when the mounted state changes.
  * The selection comes from the outline and the Layout view through
- * scripts/block-operator-sync.js (`scope()` gives `{ org, site }`); `ctx.select(itemId)` shares a
+ * tools/formeditor/block-operator-sync.js (`scope()` gives `{ org, site }`); `ctx.select(itemId)` shares a
  * selection made in the inspector the same way.
  */
 export class OperatorInspector {

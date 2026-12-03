@@ -46,7 +46,7 @@ function fromFrame(name, data) {
 before(async () => {
   const dom = new JSDOM('<!doctype html><body></body>', { url: DA });
   Object.assign(globalThis, { window: dom.window, document: dom.window.document });
-  sync = await import('../scripts/block-operator-sync.js');
+  sync = await import('../tools/formeditor/block-operator-sync.js');
   sharedState = await import('../tools/block-operators/shared.js');
 });
 
@@ -123,7 +123,7 @@ test('a received selection is applied but never re-published', () => {
 
 test('get-selection returns the latest selection, once, across module copies', async () => {
   freshPage();
-  const copy = await import('../scripts/block-operator-sync.js?copy=2');
+  const copy = await import('../tools/formeditor/block-operator-sync.js?copy=2');
   const { unregister } = copy.registerOutline({
     block: () => 'form', blockIndex: () => 0, hasItem: () => true, onSelect() {},
   });

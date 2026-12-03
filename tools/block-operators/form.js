@@ -2,7 +2,7 @@
  * Block operator for the form block (blocks/form).
  * Model: the adaptive form JSON in the block's `pre > code`.
  * Item id: the item's `id`, else its `name`, else its JSON pointer (`/items/17/items/0`), as
- * `formItemIds` (scripts/block-operator-sync.js) assigns them; blocks/form tags the Layout view
+ * `formItemIds` (tools/formeditor/block-operator-sync.js) assigns them; blocks/form tags Layout
  * with the same ids. Internally items are addressed by JSON pointer.
  * Contracts: resolve, locate, outline and inspector. See README.md.
  */
@@ -10,7 +10,7 @@ import {
   addSurface, commitHtml, createState, moveEntry, mountInto, parseBlock, plainText, renderTree,
 } from './shared.js';
 import { componentTitle, createModelInspector, INSPECTOR_CSS } from './form-inspector.js';
-import { formItemIds } from '../../scripts/block-operator-sync.js';
+import { formItemIds } from '../formeditor/block-operator-sync.js';
 
 const ITEM_POINTER = /^(\/items\/\d+)+$/;
 

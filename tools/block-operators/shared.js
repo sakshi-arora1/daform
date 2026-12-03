@@ -2,7 +2,7 @@
  * Helpers shared by the block operators in this folder.
  * See README.md for the operator interface and the contracts.
  */
-import { registerOutline } from '../../scripts/block-operator-sync.js';
+import { registerOutline } from '../formeditor/block-operator-sync.js';
 
 const TREE_CSS = `
 & { display: block; font: inherit; padding-block: 4px; }
@@ -290,7 +290,7 @@ export function renderTree(root, nodes, opts) {
 /**
  * Per-instance plumbing: the latest ctx, the selected item, and re-rendering every mounted
  * surface when either changes. In the da.live page (the outline host), the selection is also
- * synced with the Block Inspector and the Layout view (scripts/block-operator-sync.js); the
+ * synced with the Block Inspector and Layout (tools/formeditor/block-operator-sync.js); the
  * Block Inspector host (`ctx.surface === 'inspector'`) syncs its own instances.
  * `hasItem(itemId, ctx)` tells whether an item id belongs to this block (its current ctx).
  */

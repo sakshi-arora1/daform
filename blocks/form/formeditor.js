@@ -2,7 +2,7 @@
  * Form editing support for DA's Layout view (the page loaded with `?quick-edit`). form.js only
  * renders; this module listens for its `form:rendered` event and:
  * - tags each rendered item with its stable id (`data-item-id`: the item's `id`, else `name`,
- *   else JSON pointer, as formItemIds in scripts/block-operator-sync.js assigns them), and its
+ *   else JSON pointer, assigned by formItemIds in tools/formeditor/block-operator-sync.js), and its
  *   editable parts with the property they show (`data-item-prop`);
  * - syncs the selected item with the block operators' outline and Block Inspector: highlights
  *   it, and publishes clicks on items.
@@ -11,7 +11,7 @@
 import { loadCSS, toClassName } from '../../scripts/aem.js';
 import {
   connectFrame, formItemIds, normalizeBlock, siteOf,
-} from '../../scripts/block-operator-sync.js';
+} from '../../tools/formeditor/block-operator-sync.js';
 
 const SELECTED_CLASS = 'block-operator-selected';
 const ITEM = '.field-wrapper[data-id]';

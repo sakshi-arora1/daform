@@ -100,7 +100,7 @@ Hook points (DA only; without them DA behaves as before):
 - Model: the adaptive form JSON in the block's `pre > code` (items nest through `items`; each has `name`,
   `fieldType`, `label.value`). The JSON is rewritten with the indentation it had.
 - Item id: the item's `id`, else its `name`, else its JSON pointer (`/items/17/items/0`); an id already taken falls
-  back to the pointer (`formItemIds` in `scripts/block-operator-sync.js`). Ids survive reordering. `resolve` maps a
+  back to the pointer (`formItemIds` in `tools/formeditor/block-operator-sync.js`). Ids survive reordering. `resolve` maps a
   `textOffset` inside the code to the innermost item whose JSON contains it; `locate` returns the offset of the item's
   opening `{`.
 - `outline`: tree of items (panels nest), reorder within the same parent by drag or Alt+ArrowUp/Down, delete.
@@ -150,7 +150,7 @@ image and plain-text paragraph get `data-item-prop`. It re-tags items that rules
 ## Selection sync
 
 The outline, the Block Inspector and the Layout view show the same item without platform changes beyond the outline
-host (`scripts/block-operator-sync.js`):
+host (`tools/formeditor/block-operator-sync.js`):
 
 - Message: `{ type: 'block-operator-select', org, site, path?, blockIndex, block, itemId, source }`
   (`source`: `outline`, `inspector` or `preview`).
