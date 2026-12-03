@@ -47,7 +47,7 @@ function fromFrame(name, data) {
 before(async () => {
   const dom = new JSDOM('<!doctype html><body></body>', { url: DA });
   Object.assign(globalThis, { window: dom.window, document: dom.window.document });
-  frameSync = await import('../tools/formeditor/block-operator-sync.js');
+  frameSync = await import('../tools/form-editor/block-operator-sync.js');
   assert.equal(
     window[Symbol.for('block-operators.outline-sync')],
     undefined,
