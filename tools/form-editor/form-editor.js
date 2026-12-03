@@ -5,7 +5,7 @@
  */
 // eslint-disable-next-line import/no-unresolved
 import DA_SDK from 'https://da.live/nx/utils/sdk.js';
-import { connectFrame, formItemIds, normalizeBlock } from '../../scripts/block-operator-sync.js';
+import { connectFrame, formItemIds, normalizeBlock } from '../formeditor/block-operator-sync.js';
 import {
   blockHtml, duplicateItem, insertItem, isContainer, isWithin, itemAt, moveItem, pathOf,
   plainText, pointerOf, readFormBlock, removeItem, samePath,

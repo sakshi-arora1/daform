@@ -72,4 +72,8 @@ Text Input model.
   the block or the document changed meanwhile; the sidebar then shows the error.
 - `components.js` loads the component models from the site (the form's own sheet is `_form.json`)
   (`/blocks/form/models/form-components/`).
+- `../formeditor/block-operator-sync.js` shares selection with the Layout view and Block Inspector.
+  It contains only the iframe connection and required message/id helpers; outline registration
+  and relaying remain in `scripts/block-operator-sync.js`. The Form Editor does not import that
+  scripts entry point.
 - Tests: `npm test` (`test/form-editor.test.mjs`).

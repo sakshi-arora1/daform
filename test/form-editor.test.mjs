@@ -91,7 +91,7 @@ test('moves items within and across containers, never into themselves', () => {
 });
 
 test('maps item paths to the JSON pointers the Layout view selects by', async () => {
-  const { formItemIds } = await import('../scripts/block-operator-sync.js');
+  const { formItemIds } = await import('../tools/formeditor/block-operator-sync.js');
   assert.equal(fm.pointerOf([1, 0]), '/items/1/items/0');
   assert.deepEqual(fm.pathOf('/items/1/items/0'), [1, 0]);
   assert.equal(fm.pathOf('/items/x'), null);
