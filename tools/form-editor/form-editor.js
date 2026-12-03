@@ -431,7 +431,7 @@ function renderOutline() {
     },
     onkeydown: (e) => onRowKey(e, []),
   }, [
-    h('span', { class: 'fe-label fe-form-title', text: plainText(model.title) || model.name || 'Untitled form' }),
+    h('h2', { class: 'fe-label fe-form-title', text: plainText(model.title) || model.name || 'Untitled form' }),
     h('span', { class: 'fe-actions' }, h('button', {
       type: 'button',
       class: 'fe-action fe-action-wrench',

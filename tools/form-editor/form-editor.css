@@ -184,8 +184,7 @@ h2 {
 }
 
 .fe-form-title {
-  color: var(--s2-blue-900, #274dea);
-  font-weight: 600;
+  margin: 0;
 }
 
 .fe-actions {
@@ -193,6 +192,11 @@ h2 {
   flex: none;
   gap: 2px;
   visibility: hidden;
+}
+
+/* The form's own properties button is always visible; its items' actions show on hover. */
+.fe-root .fe-actions {
+  visibility: visible;
 }
 
 .fe-row:hover .fe-actions,
