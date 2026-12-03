@@ -497,3 +497,20 @@ h2 {
   display: flex;
   justify-content: flex-end;
 }
+
+.fe-tooltip {
+  position: fixed;
+  z-index: 1000;
+  max-width: 240px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: #222;
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.3;
+  pointer-events: none;
+}
+
+.fe-tooltip[hidden] {
+  display: none;
+}

@@ -71,6 +71,7 @@ function h(tag, props = {}, children = []) {
     if (value === undefined || value === null || value === false) return;
     if (key === 'class') el.className = value;
     else if (key === 'text') el.textContent = value;
+    else if (key === 'tip') el.setAttribute('data-tip', value);
     else if (key === 'icon') el.innerHTML = ICONS[value];
     else if (key.startsWith('on')) el.addEventListener(key.slice(2), value);
     else if (key in el && !key.includes('-')) el[key] = value;
@@ -249,7 +250,7 @@ function openRuleEditor(path) {
 function actions(path, item) {
   const disabled = !state.live?.editable || state.busy;
   const button = (icon, label, onclick, off = disabled) => h('button', {
-    type: 'button', class: `fe-action fe-action-${icon}`, title: label, 'aria-label': label, disabled: off, tabIndex: -1, icon, onclick: (e) => { e.stopPropagation(); onclick(); },
+    type: 'button', class: `fe-action fe-action-${icon}`, tip: label, 'aria-label': label, disabled: off, tabIndex: -1, icon, onclick: (e) => { e.stopPropagation(); onclick(); },
   });
   const container = isContainer(item);
   return h('span', { class: 'fe-actions' }, [
@@ -374,7 +375,7 @@ function renderRow(path, item) {
     ? h('button', {
       type: 'button',
       class: `fe-toggle${open ? ' is-open' : ''}`,
-      title: open ? 'Collapse' : 'Expand',
+      tip: open ? 'Collapse' : 'Expand',
       'aria-label': open ? 'Collapse' : 'Expand',
       'aria-expanded': String(open),
       tabIndex: -1,
@@ -400,7 +401,7 @@ function renderRow(path, item) {
     toggle,
     icon
       ? h('span', {
-        class: 'fe-icon', title: type, role: 'img', 'aria-label': type,
+        class: 'fe-icon', tip: type, role: 'img', 'aria-label': type,
       }, icon)
       : h('span', { class: 'fe-type', text: type }),
     h('span', { class: 'fe-label', text: label || '(untitled)', title: label }),
@@ -434,7 +435,7 @@ function renderOutline() {
     h('span', { class: 'fe-actions' }, h('button', {
       type: 'button',
       class: 'fe-action fe-action-wrench',
-      title: 'Form properties',
+      tip: 'Form properties',
       'aria-label': 'Form properties',
       icon: 'wrench',
       tabIndex: -1,
@@ -652,7 +653,7 @@ function renderBreadcrumb(path) {
   const back = h('button', {
     type: 'button',
     class: 'fe-back',
-    title: 'Form outline',
+    tip: 'Form outline',
     'aria-label': 'Form outline',
     onclick: () => {
       state.view = 'outline';
@@ -767,6 +768,33 @@ function receive({ html, selection, editable }) {
   if (blockChanged) applyCanvasSelection();
 }
 
+/* ---------- Tooltips ---------- */
+
+// The browser's title tooltip waits about a second; icon buttons show theirs at once.
+function setupTooltips() {
+  const tip = h('div', { class: 'fe-tooltip', role: 'tooltip', hidden: true });
+  document.body.append(tip);
+  const hide = () => { tip.hidden = true; };
+  const show = (event) => {
+    const target = event.target.closest?.('[data-tip]');
+    if (!target) {
+      hide();
+      return;
+    }
+    tip.textContent = target.dataset.tip;
+    tip.hidden = false;
+    const rect = target.getBoundingClientRect();
+    const width = tip.offsetWidth;
+    tip.style.left = `${Math.max(4, Math.min(rect.left + rect.width / 2 - width / 2, window.innerWidth - width - 4))}px`;
+    tip.style.top = `${rect.bottom + 4}px`;
+  };
+  app.addEventListener('mouseover', show);
+  app.addEventListener('focusin', show);
+  ['mouseleave', 'focusout', 'mousedown', 'scroll', 'dragstart'].forEach((type) => {
+    app.addEventListener(type, hide, true);
+  });
+}
+
 async function init() {
   render();
   let sdk;
@@ -781,6 +809,7 @@ async function init() {
     return;
   }
   state.sdk = sdk;
+  setupTooltips();
   const context = sdk.context || {};
   const org = context.org || context.owner;
   const site = context.site || context.repo;
