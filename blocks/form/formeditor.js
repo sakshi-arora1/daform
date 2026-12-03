@@ -122,9 +122,7 @@ document.addEventListener('click', (event) => {
 
 const observed = new WeakSet();
 
-document.addEventListener('form:rendered', (event) => {
-  const { form, definition } = event.detail ?? {};
-  if (!form || !definition) return;
+function attach(form, definition) {
   tagItems(form, definition);
   highlightItem(state.current);
   if (observed.has(form)) return;
@@ -140,7 +138,30 @@ document.addEventListener('form:rendered', (event) => {
       highlightItem(state.current, { scroll: false });
     });
   }).observe(form, { childList: true, subtree: true });
-});
+}
+
+// form.js fires `form:rendered` on its block, but a re-rendered block can be built off-page, and
+// then the event never reaches the document. So catch it where it's dispatched.
+const { dispatchEvent } = EventTarget.prototype;
+EventTarget.prototype.dispatchEvent = function dispatchFormEvent(event) {
+  const result = dispatchEvent.call(this, event);
+  if (event?.type === 'form:rendered') {
+    const { form, definition } = event.detail ?? {};
+    if (form && definition) attach(form, definition);
+  }
+  return result;
+};
+
+// An off-page block is swapped in later: highlight the selection once it's in the page.
+let swapPending = false;
+new MutationObserver(() => {
+  if (swapPending) return;
+  swapPending = true;
+  requestAnimationFrame(() => {
+    swapPending = false;
+    highlightItem(state.current, { scroll: false });
+  });
+}).observe(document.body, { childList: true, subtree: true });
 
 loadCSS(`${window.hlx?.codeBasePath ?? ''}/blocks/form/formeditor.css`);
 connection.requestSelection();
