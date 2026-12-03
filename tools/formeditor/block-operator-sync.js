@@ -1,20 +1,12 @@
 /*
- * Selection sync for block operators, without platform support. Three surfaces show the same
- * selection:
- * - the outline: the block operator running in the da.live page (hosted by da-live);
- * - the Block Inspector: tools/block-editor, an iframe on the site's preview.da.live origin;
- * - the Layout view: the site's page in an iframe (`?quick-edit`), e.g. blocks/form.
- * Message: { type: SELECT_MESSAGE, org, site, path?, blockIndex, block, itemId, source }.
- * The da.live page talks to the iframes with postMessage (origins checked on both sides); the
- * iframes on the same site origin also share BroadcastChannel(CHANNEL_NAME). The outline relays
- * what one iframe sends to the others, so they stay in sync even on different origins.
+ * Form Editor selection sync: the iframe connection and its message/id helpers.
+ * Outline registration and relaying remain in scripts/block-operator-sync.js.
  */
 export const SELECT_MESSAGE = 'block-operator-select';
 export const GET_SELECTION_MESSAGE = 'block-operator-get-selection';
 export const CHANNEL_NAME = 'block-operators';
 
 const DEV_HOST = /^(?:localhost|127\.0\.0\.1)$/;
-const SITE_HOST = /^[a-z0-9-]+--([a-z0-9-]+)--([a-z0-9-]+)\.(?:preview\.da\.live|aem\.page|aem\.live)$/;
 const DA_HOST = /^(?:da\.live|[a-z0-9-]+--da-live--[a-z0-9-]+\.aem\.(?:page|live))$/;
 
 function toUrl(value) {
@@ -27,24 +19,8 @@ function toUrl(value) {
 
 const lower = (value) => String(value ?? '').toLowerCase();
 
-export const isDevOrigin = (origin) => DEV_HOST.test(toUrl(origin)?.hostname ?? '');
-
 export function sameSite(a, b) {
   return lower(a?.org) === lower(b?.org) && lower(a?.site) === lower(b?.site);
-}
-
-/** `{ org, site }` of a site origin (`https://{ref}--{site}--{org}.preview.da.live`, aem.page, aem.live). */
-export function siteOf(origin) {
-  const url = toUrl(origin);
-  const match = url?.protocol === 'https:' && url.hostname.match(SITE_HOST);
-  return match ? { org: match[2], site: match[1] } : null;
-}
-
-/** Whether `origin` serves the site; local dev servers count when the page itself is local. */
-export function isSiteOrigin(origin, scope, pageOrigin = window.location.origin) {
-  const site = siteOf(origin);
-  if (site) return sameSite(site, scope);
-  return isDevOrigin(origin) && isDevOrigin(pageOrigin);
 }
 
 /** Whether `origin` is DA: da.live, a da-live branch, or a local dev server. */
@@ -116,116 +92,6 @@ export function formItemIds(model) {
   walk(model?.items, '');
   return { idOf, pointerOf };
 }
-
-/** Every iframe in `root`, including inside open shadow roots. */
-export function findFrames(root = document) {
-  const frames = [];
-  const walk = (node) => node.querySelectorAll('*').forEach((el) => {
-    if (el.tagName === 'IFRAME') frames.push(el);
-    if (el.shadowRoot) walk(el.shadowRoot);
-  });
-  walk(root);
-  return frames;
-}
-
-function frameOrigin(frame) {
-  const src = frame.getAttribute('src');
-  return src ? toUrl(new URL(src, window.location.href).href)?.origin ?? null : null;
-}
-
-/** `{ org, site, path }` of the da.live page (`#/org/site/path…`). */
-export function daPageScope(location = window.location) {
-  const [, org, site, ...path] = location.hash.replace(/^#/, '').split('/');
-  return org && site ? { org, site, path: path.length ? `/${path.join('/')}` : undefined } : null;
-}
-
-/* ---------- Outline side: the operator instances in the da.live page ---------- */
-
-// One registry per page, shared by every copy of this module (an operator can be loaded from
-// two URLs, e.g. a branch and main): one listener, one relay, one latest selection.
-const outline = (() => {
-  const key = Symbol.for('block-operators.outline-sync');
-  window[key] ??= {
-    instances: new Set(),
-    latest: null,
-    listening: false,
-    allow: rateLimiter(),
-  };
-  return window[key];
-})();
-
-function postToFrames(message, except) {
-  const scope = daPageScope();
-  if (!scope) return;
-  findFrames().forEach((frame) => {
-    const origin = frameOrigin(frame);
-    const target = frame.contentWindow;
-    if (!origin || !target || target === except || !isSiteOrigin(origin, scope)) return;
-    try {
-      target.postMessage(message, origin);
-    } catch { /* the frame navigated away */ }
-  });
-}
-
-// Instances whose block the message targets: the same block index, else any that has the item
-// (the Layout page can't count blocks exactly as DA does; auto-blocks shift its count).
-function targets(message) {
-  const named = [...outline.instances]
-    .filter((entry) => normalizeBlock(entry.block()) === normalizeBlock(message.block));
-  const exact = named.filter((entry) => entry.blockIndex() === message.blockIndex);
-  if (exact.length) return exact;
-  return message.itemId == null ? [] : named.filter((entry) => entry.hasItem(message.itemId));
-}
-
-function onOutlineMessage(event) {
-  const scope = daPageScope();
-  if (!scope || !isSiteOrigin(event.origin, scope)) return;
-  const { data } = event;
-  if (data?.type === GET_SELECTION_MESSAGE) {
-    if (outline.latest) event.source?.postMessage(outline.latest, event.origin);
-    return;
-  }
-  // Known selections are neither applied nor relayed again; that ends any echo.
-  if (!isSelectMessage(data, scope) || sameSelection(data, outline.latest)) return;
-  if (!outline.allow()) return;
-  outline.latest = data;
-  targets(data).forEach((entry) => entry.onSelect(data.itemId ?? null));
-  postToFrames(data, event.source);
-}
-
-/**
- * Register an operator instance in the da.live page. `entry`: `{ block(), blockIndex(),
- * hasItem(itemId), onSelect(itemId) }`. Returns `{ publish(itemId), unregister() }`.
- */
-export function registerOutline(entry) {
-  if (!outline.listening) {
-    window.addEventListener('message', onOutlineMessage);
-    outline.listening = true;
-  }
-  outline.instances.add(entry);
-  return {
-    publish(itemId) {
-      const scope = daPageScope();
-      if (!scope) return;
-      const message = {
-        type: SELECT_MESSAGE,
-        ...scope,
-        blockIndex: entry.blockIndex(),
-        block: entry.block(),
-        itemId: itemId ?? null,
-        source: 'outline',
-      };
-      if (sameSelection(message, outline.latest) || !outline.allow()) return;
-      outline.latest = message;
-      postToFrames(message);
-    },
-    unregister() {
-      outline.instances.delete(entry);
-    },
-  };
-}
-
-/* ---------- Iframe side: the Block Inspector and the Layout page ---------- */
 
 /** The da.live origin this iframe is embedded in, or null. */
 export function parentOrigin() {

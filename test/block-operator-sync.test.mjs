@@ -10,6 +10,7 @@ const SITE = 'https://main--daform--sakshi-arora1.preview.da.live';
 const SCOPE = { org: 'sakshi-arora1', site: 'daform' };
 
 let sync;
+let frameSync;
 let sharedState;
 let frames;
 
@@ -46,7 +47,13 @@ function fromFrame(name, data) {
 before(async () => {
   const dom = new JSDOM('<!doctype html><body></body>', { url: DA });
   Object.assign(globalThis, { window: dom.window, document: dom.window.document });
-  sync = await import('../tools/formeditor/block-operator-sync.js');
+  frameSync = await import('../tools/formeditor/block-operator-sync.js');
+  assert.equal(
+    window[Symbol.for('block-operators.outline-sync')],
+    undefined,
+    'the Form Editor module must not initialize the outline host',
+  );
+  sync = await import('../scripts/block-operator-sync.js');
   sharedState = await import('../tools/block-operators/shared.js');
 });
 
@@ -123,7 +130,7 @@ test('a received selection is applied but never re-published', () => {
 
 test('get-selection returns the latest selection, once, across module copies', async () => {
   freshPage();
-  const copy = await import('../tools/formeditor/block-operator-sync.js?copy=2');
+  const copy = await import('../scripts/block-operator-sync.js?copy=2');
   const { unregister } = copy.registerOutline({
     block: () => 'form', blockIndex: () => 0, hasItem: () => true, onSelect() {},
   });
@@ -153,9 +160,9 @@ test('a runaway exchange is cut off', () => {
   assert.equal(frames.inspector.received.at(-1).itemId, 'later', 'resumes after a second');
 });
 
-test('frames apply the same selection once (channel and relay)', () => {
+test('extracted Form Editor frames interoperate with the original sync entry point', () => {
   const applied = [];
-  const connection = sync.connectFrame({
+  const connection = frameSync.connectFrame({
     scope: () => SCOPE,
     onSelect: (m) => applied.push(m.itemId),
   });

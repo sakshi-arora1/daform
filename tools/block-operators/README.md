@@ -100,7 +100,7 @@ Hook points (DA only; without them DA behaves as before):
 - Model: the adaptive form JSON in the block's `pre > code` (items nest through `items`; each has `name`,
   `fieldType`, `label.value`). The JSON is rewritten with the indentation it had.
 - Item id: the item's `id`, else its `name`, else its JSON pointer (`/items/17/items/0`); an id already taken falls
-  back to the pointer (`formItemIds` in `tools/formeditor/block-operator-sync.js`). Ids survive reordering. `resolve` maps a
+  back to the pointer (`formItemIds` in `scripts/block-operator-sync.js`). Ids survive reordering. `resolve` maps a
   `textOffset` inside the code to the innermost item whose JSON contains it; `locate` returns the offset of the item's
   opening `{`.
 - `outline`: tree of items (panels nest), reorder within the same parent by drag or Alt+ArrowUp/Down, delete.
@@ -150,10 +150,13 @@ image and plain-text paragraph get `data-item-prop`. It re-tags items that rules
 ## Selection sync
 
 The outline, the Block Inspector and the Layout view show the same item without platform changes beyond the outline
-host (`tools/formeditor/block-operator-sync.js`):
+host (`scripts/block-operator-sync.js`):
 
 - Message: `{ type: 'block-operator-select', org, site, path?, blockIndex, block, itemId, source }`
   (`source`: `outline`, `inspector` or `preview`).
+- Only the iframe connection and its required message/id helpers are extracted to
+  `tools/formeditor/block-operator-sync.js`. The scripts entry point re-exports these helpers
+  for existing consumers and retains outline registration and relaying.
 - Outline (da.live page): a selection in the tree, or the caret moving to another item, is posted to the page's
   site iframes (`https://{ref}--{site}--{org}.preview.da.live`, `aem.page`, `aem.live`, or a local server), with their
   origin as `targetOrigin`. Selections from the iframes are highlighted in the tree, move the caret, and are relayed to
