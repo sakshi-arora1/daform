@@ -4,7 +4,7 @@
  * `tab` fields, `...` references resolved). Mirrors the Block Inspector of the formeditor app.
  */
 import { createElement as h, plainText } from './shared.js';
-import { createOptionsEditor, hasOptionFields, OPTIONS_EDITOR_CSS } from '../../scripts/form-options-editor.js';
+import { createOptionsEditor, hasOptionFields, OPTIONS_EDITOR_CSS } from '../form-editor/form-options-editor.js';
 
 const MODELS_URL = new URL('../../blocks/form/models/form-components/', import.meta.url);
 

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { createOptionsEditor } from '../scripts/form-options-editor.js';
+import { createOptionsEditor } from '../tools/form-editor/form-options-editor.js';
 
 const settle = () => new Promise((resolve) => { setImmediate(resolve); });
 
