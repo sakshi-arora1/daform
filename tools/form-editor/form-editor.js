@@ -110,6 +110,7 @@ function triggerSelectionEvent() {
 
 function selectPath(path) {
   state.selected = path;
+  expandAncestors(path);
   state.canvasSelection = null;
   // eslint-disable-next-line no-use-before-define
   render();
@@ -128,7 +129,12 @@ function applyCanvasSelection() {
   } else if (message.blockIndex === live?.blockIndex) path = [];
   if (!path) return;
   state.canvasSelection = null;
-  if (samePath(state.selected, path)) return;
+  expandAncestors(path);
+  if (samePath(state.selected, path)) {
+    // eslint-disable-next-line no-use-before-define
+    render();
+    return;
+  }
   state.selected = path;
   if (state.view === 'properties') {
     state.tab = 0;
