@@ -15,7 +15,7 @@ import {
   validateField, writeField,
 } from './components.js';
 import { iconFor, loadIcons } from './icons.js';
-import { createOptionsEditor, hasOptionFields, OPTIONS_EDITOR_CSS } from '../../scripts/form-options-editor.js';
+import { createOptionsEditor, hasOptionFields, OPTIONS_EDITOR_CSS } from './form-options-editor.js';
 
 const ICONS = {
   add: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>',
