@@ -46,3 +46,14 @@ test('quick-edit renders every field without starting the rule engine', async ()
   await new Promise((resolve) => { setTimeout(resolve, 10); });
   assert.equal(form.querySelector('[data-id="b"]').dataset.itemId, 'b');
 });
+
+test('a block re-rendered from the editor document (JSON in a paragraph) is prepared too', async () => {
+  const block = document.createElement('div');
+  block.className = 'form';
+  block.innerHTML = `<div><div><p>${JSON.stringify(model)}</p></div></div>`;
+  document.querySelector('main').append(block);
+  block.classList.add('block');
+  await new Promise((resolve) => { setTimeout(resolve, 10); });
+  assert.ok(block.classList.contains('edit-mode'));
+  assert.ok(JSON.parse(block.querySelector('p').textContent)[':items'].a);
+});

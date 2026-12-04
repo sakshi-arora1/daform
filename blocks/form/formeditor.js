@@ -166,10 +166,15 @@ function toAuthoring(container) {
 
 function prepare(block) {
   if (authored.has(block)) return;
-  const code = block.querySelector('pre code');
+  // As form.js reads it: a code block, or (a block re-rendered from the editor's document) the
+  // text of a paragraph.
+  const code = block.querySelector('pre code') ?? block.querySelector('div div p');
   let definition;
   try {
-    definition = JSON.parse(code?.textContent ?? '');
+    const text = (code?.textContent ?? '').trim();
+    definition = JSON.parse(text);
+    // A definition the server wrapped as a JSON string (form.js parses these twice).
+    if (typeof definition === 'string') definition = JSON.parse(definition);
   } catch {
     return;
   }
