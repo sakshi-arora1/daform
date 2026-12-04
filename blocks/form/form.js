@@ -450,7 +450,19 @@ function shouldRouteToSubmissionService(actionType) {
   return SUPPORTED_SUBMISSION_ACTION_TYPES.includes(actionType);
 }
 
-async function setupForm(formDef) {
+// Layout view: the form as authored, without the rule engine, so every field is visible.
+async function createFormForAuthoring(formDef) {
+  const form = document.createElement('form');
+  form.noValidate = true;
+  form.classList.add('edit-mode');
+  if (formDef.appliedCssClassNames) {
+    form.className += ` ${formDef.appliedCssClassNames}`;
+  }
+  await generateFormRendition(formDef, form, formDef.id);
+  return form;
+}
+
+async function setupForm(formDef, { editMode = false } = {}) {
   const submitProps = formDef?.properties?.['fd:submit'];
   const actionType = submitProps?.actionName || formDef?.properties?.actionType;
   if (shouldRouteToSubmissionService(actionType) && submitProps?.configUrl) {
@@ -468,11 +480,17 @@ async function setupForm(formDef) {
   }
 
   loadFormCustomStyles(formDef);
-  afModule = await import('./rules/index.js');
-  addRequestContextToForm(formDef);
-  const { form, afbForm } = await afModule.initAdaptiveForm(formDef, createForm);
+  let form;
+  let afbForm;
+  if (editMode) {
+    form = await createFormForAuthoring(formDef);
+  } else {
+    afModule = await import('./rules/index.js');
+    addRequestContextToForm(formDef);
+    ({ form, afbForm } = await afModule.initAdaptiveForm(formDef, createForm));
+  }
   form.dataset.source = 'aem';
-  form.dataset.rules = true;
+  form.dataset.rules = !editMode;
   if (formDef.properties && formDef.properties['fd:path']) {
     form.dataset.formpath = formDef.properties['fd:path'];
   }
@@ -489,7 +507,10 @@ export default async function decorate(block) {
   if (!formDef) return {};
   // The authored definition, before rendering adds request context and runtime state to it.
   const definition = structuredClone(formDef);
-  const { form, afbForm } = await setupForm(formDef);
+  const { form, afbForm } = await setupForm(formDef, {
+    editMode: block.classList.contains('edit-mode')
+      || new URLSearchParams(window.location.search).has('quick-edit'),
+  });
   container.replaceWith(form);
   // `form:rendered` { form, definition }: the form is in the page, before rules finish loading.
   block.dispatchEvent(new CustomEvent('form:rendered', { bubbles: true, detail: { form, definition } }));
