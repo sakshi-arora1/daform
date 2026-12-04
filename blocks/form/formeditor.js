@@ -1,17 +1,18 @@
 /*
  * Form editing support for DA's Layout view (the page loaded with `?quick-edit`). form.js only
  * renders; this module listens for its `form:rendered` event and:
- * - tags each rendered item with its stable id (`data-item-id`: the item's `id`, else `name`,
- *   else JSON pointer, as formItemIds in scripts/block-operator-sync.js assigns them), and its
- *   editable parts with the property they show (`data-item-prop`);
- * - syncs the selected item with the block operators' outline and Block Inspector: highlights
- *   it, and publishes clicks on items.
+ * - tags each rendered item with its id (`data-item-id`: the item's JSON pointer, e.g.
+ *   `/items/2/items/0`) and its editable parts with the property they show (`data-item-prop`);
+ * - syncs the selected item with the Form Editor extension: highlights it, and publishes clicks
+ *   on items. The extension (tools/form-editor) defines the message format; this module is
+ *   self-contained, as it ships in the site and the extension is hosted elsewhere.
  * scripts/scripts.js loads it only in Layout, so Preview and the published page never run it.
  */
 import { loadCSS, toClassName } from '../../scripts/aem.js';
-import {
-  connectFrame, formItemIds, normalizeBlock, siteOf,
-} from '../../scripts/block-operator-sync.js';
+
+const SELECT_MESSAGE = 'block-operator-select';
+const HELLO_MESSAGE = 'block-operator-hello';
+const SITE_HOST = /^[a-z0-9-]+--([a-z0-9-]+)--([a-z0-9-]+)\.(?:preview\.da\.live|aem\.page|aem\.live)$/;
 
 const SELECTED_CLASS = 'block-operator-selected';
 const ITEM = '.field-wrapper[data-id]';
@@ -51,7 +52,6 @@ function tagElement(element, itemId, item) {
 
 /** Tag the rendered items of `form` (a <form>) from the authored `definition`. */
 function tagItems(form, definition) {
-  const { idOf } = formItemIds(definition);
   const walk = (items, scopes, base) => (Array.isArray(items) ? items : []).forEach((item, i) => {
     const pointer = `${base}/items/${i}`;
     const found = scopes.flatMap((scope) => findRendered(childItems(scope), item, i));
@@ -61,7 +61,7 @@ function tagItems(form, definition) {
         && child.className.split(' ').some((c) => c.startsWith('field-') && el.classList.contains(c)));
       return instances.length ? [el, ...instances] : [el];
     });
-    elements.forEach((el) => tagElement(el, idOf.get(pointer), item));
+    elements.forEach((el) => tagElement(el, pointer, item));
     const scopesOfItems = elements.filter((el) => !elements.some((other) => other !== el
       && el.contains(other)));
     if (Array.isArray(item?.items)) walk(item.items, scopesOfItems, pointer);
@@ -91,18 +91,97 @@ function highlightItem(message, { scroll = true } = {}) {
   if (scroll) item.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
-// On a local dev server the hostname doesn't name the site; take it from DA's messages.
-const state = { current: null, site: siteOf(window.location.origin) };
+/** `{ org, site }` of a site origin (`https://{ref}--{site}--{org}.preview.da.live`). */
+function siteOf(origin) {
+  try {
+    const url = new URL(origin);
+    const match = url.protocol === 'https:' && url.hostname.match(SITE_HOST);
+    return match ? { org: match[2], site: match[1] } : null;
+  } catch {
+    return null;
+  }
+}
 
-const connection = connectFrame({
-  scope: () => state.site,
-  onSelect: (message) => {
-    if (normalizeBlock(message.block) !== 'form') return;
-    state.site ??= message.org && message.site ? { org: message.org, site: message.site } : null;
-    state.current = message;
-    highlightItem(message);
-  },
+// The Form Editor extension is an iframe of the DA page, like this one: every other window in
+// the page tree is a candidate.
+function otherFrames() {
+  const found = [];
+  const walk = (win, depth) => {
+    let count = 0;
+    try {
+      count = win.length;
+    } catch {
+      return;
+    }
+    for (let i = 0; i < count; i += 1) {
+      let frame = null;
+      try {
+        frame = win[i];
+      } catch { /* not reachable */ }
+      if (frame) {
+        if (frame !== window) found.push(frame);
+        if (depth < 3) walk(frame, depth + 1);
+      }
+    }
+  };
+  try {
+    walk(window.top, 0);
+  } catch { /* no access to the top window */ }
+  return found;
+}
+
+const lower = (value) => String(value ?? '').toLowerCase();
+
+// On a local dev server the hostname doesn't name the site; take it from the extension's messages.
+const state = { current: null, site: siteOf(window.location.origin), last: null };
+const peers = new Map();
+
+const sameSelection = (a, b) => !!a && !!b && a.blockIndex === b.blockIndex
+  && (a.itemId ?? null) === (b.itemId ?? null);
+
+function isSelectMessage(data) {
+  if (data?.type !== SELECT_MESSAGE || lower(data.block) !== 'form') return false;
+  const validId = data.itemId == null || typeof data.itemId === 'string';
+  if (!Number.isInteger(data.blockIndex) || !validId) return false;
+  return !state.site || (lower(data.org) === lower(state.site.org)
+    && lower(data.site) === lower(state.site.site));
+}
+
+function send(target, message, origin) {
+  try {
+    target.postMessage(message, origin);
+  } catch { /* the frame navigated away */ }
+}
+
+const hello = () => otherFrames().forEach((frame) => {
+  if (frame !== window.parent) send(frame, { type: HELLO_MESSAGE }, '*');
 });
+
+window.addEventListener('message', ({ data, source, origin }) => {
+  if (!source || source === window || !otherFrames().includes(source)) return;
+  if (data?.type === HELLO_MESSAGE) {
+    peers.set(source, origin);
+    if (!data.reply) send(source, { type: HELLO_MESSAGE, reply: true }, origin);
+    if (state.last) send(source, state.last, origin);
+    return;
+  }
+  if (peers.get(source) !== origin || !isSelectMessage(data) || sameSelection(data, state.last)) {
+    return;
+  }
+  state.site ??= data.org && data.site ? { org: data.org, site: data.site } : null;
+  state.last = data;
+  state.current = data;
+  highlightItem(data);
+});
+
+function publish(message) {
+  const full = {
+    type: SELECT_MESSAGE, ...state.site, ...message,
+  };
+  if (sameSelection(full, state.last)) return;
+  state.last = full;
+  peers.forEach((origin, frame) => send(frame, full, origin));
+}
 
 // Capture, and no preventDefault: quick-edit keeps handling the same click.
 document.addEventListener('click', (event) => {
@@ -117,7 +196,7 @@ document.addEventListener('click', (event) => {
   };
   state.current = message;
   highlightItem(message);
-  connection.publish(message);
+  publish(message);
 }, true);
 
 const observed = new WeakSet();
@@ -164,4 +243,4 @@ new MutationObserver(() => {
 }).observe(document.body, { childList: true, subtree: true });
 
 loadCSS(`${window.hlx?.codeBasePath ?? ''}/blocks/form/formeditor.css`);
-connection.requestSelection();
+hello();
