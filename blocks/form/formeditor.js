@@ -124,6 +124,8 @@ document.addEventListener('click', (event) => {
 const observed = new WeakSet();
 
 function attach(form, definition) {
+  // form.css hides `[data-visible="false"]` and the captcha in `form:not(.edit-mode)`.
+  form.classList.add('edit-mode');
   tagItems(form, definition);
   highlightItem(state.current);
   if (observed.has(form)) return;

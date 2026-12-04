@@ -40,6 +40,8 @@ test('quick-edit renders every field without starting the rule engine', async ()
   const form = block.querySelector('form');
   assert.equal(afbForm, undefined);
   assert.equal(form.dataset.rules, 'true');
+  // form.css only hides `data-visible="false"` fields in a form without this class.
+  assert.ok(form.classList.contains('edit-mode'));
   assert.equal(form.querySelectorAll('input').length, 2);
   await new Promise((resolve) => { setTimeout(resolve, 10); });
   assert.equal(form.querySelector('[data-id="b"]').dataset.itemId, 'b');
