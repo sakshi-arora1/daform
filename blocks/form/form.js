@@ -7,6 +7,7 @@ import GoogleReCaptcha from './integrations/recaptcha.js';
 import componentDecorator from './mappings.js';
 import { handleSubmit } from './submit.js';
 import {
+  checkValidation,
   createButton,
   createDropdownUsingEnum,
   createFieldWrapper,
@@ -231,7 +232,7 @@ function inputDecorator(field, element) {
     if (field.default !== undefined) {
       input.setAttribute('value', field.default);
     }
-    if (input.type === 'email') {
+     if (input.type === 'email') {
       input.pattern = emailPattern;
     }
     setConstraintsMessage(element, field.constraintMessages);
@@ -306,11 +307,38 @@ export async function generateFormRendition(panel, container, formId, getItems =
   await componentDecorator(container, panel, null, formId);
 }
 
-export async function createForm(formDef, data) {
+function enableValidation(form) {
+  form.querySelectorAll('input,textarea,select').forEach((input) => {
+    input.addEventListener('invalid', (event) => {
+      checkValidation(event.target);
+    });
+  });
+
+  form.addEventListener('change', (event) => {
+    checkValidation(event.target);
+  });
+}
+
+function isDocumentBasedForm(formDef) {
+  return formDef?.[':type'] === 'sheet' && formDef?.data;
+}
+
+async function createFormForAuthoring(formDef) {
+  const form = document.createElement('form');
+  await generateFormRendition(formDef, form, formDef.id, (container) => {
+    if (container[':itemsOrder'] && container[':items']) {
+      return container[':itemsOrder'].map((itemKey) => container[':items'][itemKey]);
+    }
+    return [];
+  });
+  return form;
+}
+
+export async function createForm(formDef, data, source = 'aem') {
   const { action: formPath } = formDef;
   const form = document.createElement('form');
   form.dataset.action = formPath;
-  form.dataset.source = 'aem';
+  form.dataset.source = source;
   form.noValidate = true;
   if (formDef.appliedCssClassNames) {
     form.className = formDef.appliedCssClassNames;
@@ -333,6 +361,10 @@ export async function createForm(formDef, data) {
     captcha.loadCaptcha(form);
   }
 
+  // Only enable DOM validation for doc-based forms; edge forms use the model.
+  if (source === 'sheet') {
+    enableValidation(form);
+  }
   transferRepeatableDOM(form, formDef, form, formId);
 
   if (afModule && typeof Worker === 'undefined') {
@@ -342,7 +374,8 @@ export async function createForm(formDef, data) {
   }
 
   form.addEventListener('reset', async () => {
-    const response = await createForm(formDef);
+    const currentSource = form.dataset.source || 'aem';
+    const response = await createForm(formDef, undefined, currentSource);
     if (response?.form) {
       document.querySelector(`[data-action="${form?.dataset?.action}"]`)?.replaceWith(response?.form);
     }
@@ -400,6 +433,39 @@ function extractFormDefinition(block) {
   return { container, formDef };
 }
 
+export async function fetchForm(pathname) {
+  // get the main form
+  let data;
+  let path = pathname;
+  if (path.startsWith(window.location.origin) && !path.includes('.json')) {
+    if (path.endsWith('.html')) {
+      path = path.substring(0, path.lastIndexOf('.html'));
+    }
+    path += '/jcr:content/root/section/form.html';
+  }
+  let resp = await fetch(path);
+
+  if (resp?.headers?.get('Content-Type')?.includes('application/json')) {
+    data = await resp.json();
+  } else if (resp?.headers?.get('Content-Type')?.includes('text/html')) {
+    resp = await fetch(path);
+    data = await resp.text().then((html) => {
+      try {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        if (doc) {
+          return extractFormDefinition(doc.body).formDef;
+        }
+        return doc;
+      } catch (e) {
+        // eslint-disable-next-line no-console
+        console.error('Unable to fetch form definition for path', pathname, path);
+        return null;
+      }
+    });
+  }
+  return data;
+}
+
 function addRequestContextToForm(formDef) {
   if (formDef && typeof formDef === 'object') {
     formDef.properties = formDef.properties || {};
@@ -450,68 +516,81 @@ function shouldRouteToSubmissionService(actionType) {
   return SUPPORTED_SUBMISSION_ACTION_TYPES.includes(actionType);
 }
 
-// Layout view: the form as authored, without the rule engine, so every field is visible.
-async function createFormForAuthoring(formDef) {
-  const form = document.createElement('form');
-  form.noValidate = true;
-  form.classList.add('edit-mode');
-  if (formDef.appliedCssClassNames) {
-    form.className += ` ${formDef.appliedCssClassNames}`;
-  }
-  await generateFormRendition(formDef, form, formDef.id);
-  return form;
-}
-
-async function setupForm(formDef, { editMode = false } = {}) {
+async function setupForm(formDef, { pathname, block, editMode = false } = {}) {
   const submitProps = formDef?.properties?.['fd:submit'];
   const actionType = submitProps?.actionName || formDef?.properties?.actionType;
-  if (shouldRouteToSubmissionService(actionType) && submitProps?.configUrl) {
-    // forms authored in documents (DA): the submission service reads the submit configuration
-    // from a published sheet of the site (Submit row plus submit-action-* sheets)
-    const { pathname: sheetPath } = new URL(submitProps.configUrl, window.location.href);
-    formDef.action = SUBMISSION_SERVICE + btoa(sheetPath.endsWith('.json') ? sheetPath : `${sheetPath}.json`);
-  } else if (shouldRouteToSubmissionService(actionType)) {
+  if (shouldRouteToSubmissionService(actionType)) {
     // Check if we're in an iframe and use parent window path if available
     const iframePath = window.frameElement ? window.parent.location.pathname
       : window.location.pathname;
-    formDef.action = SUBMISSION_SERVICE + btoa(iframePath);
+    formDef.action = SUBMISSION_SERVICE + btoa(pathname || iframePath);
   } else {
     formDef.action = getSubmitBaseUrl() + (formDef.action || '');
   }
 
-  loadFormCustomStyles(formDef);
+  let def = formDef;
   let form;
   let afbForm;
-  if (editMode) {
-    form = await createFormForAuthoring(formDef);
+
+  if (isDocumentBasedForm(formDef)) {
+    def = new DocBasedFormToAF().transform(formDef, { block });
+    loadFormCustomStyles(def);
+    form = (await createForm(def, null, 'sheet'))?.form;
+    const docRuleEngine = await import('./rules-doc/index.js');
+    docRuleEngine.default(def, form);
+    form.dataset.source = 'sheet';
+    form.dataset.rules = false;
   } else {
+    loadFormCustomStyles(formDef);
     afModule = await import('./rules/index.js');
     addRequestContextToForm(formDef);
-    ({ form, afbForm } = await afModule.initAdaptiveForm(formDef, createForm));
-  }
-  form.dataset.source = 'aem';
-  form.dataset.rules = !editMode;
-  if (formDef.properties && formDef.properties['fd:path']) {
-    form.dataset.formpath = formDef.properties['fd:path'];
+    if (afModule && afModule.initAdaptiveForm && !editMode) {
+      ({ form, afbForm } = await afModule.initAdaptiveForm(formDef, createForm));
+    } else {
+      form = await createFormForAuthoring(formDef);
+    }
+    form.dataset.source = 'aem';
+    form.dataset.rules = true;
+    if (def.properties && def.properties['fd:path']) {
+      form.dataset.formpath = def.properties['fd:path'];
+    }
   }
 
-  form.dataset.redirectUrl = formDef.redirectUrl || '';
-  form.dataset.thankYouMsg = formDef.thankYouMsg || '';
-  form.dataset.action = formDef.action;
-  form.dataset.id = formDef.id;
+  form.dataset.redirectUrl = def.redirectUrl || '';
+  form.dataset.thankYouMsg = def.thankYouMsg || '';
+  form.dataset.action = def.action || pathname?.split('.json')[0];
+  form.dataset.id = def.id;
+  return { form, afbForm };
+}
+
+export async function renderForm(formDef, element) {
+  const { form, afbForm } = await setupForm(formDef);
+  element.appendChild(form);
   return { form, afbForm };
 }
 
 export default async function decorate(block) {
-  const { container, formDef } = extractFormDefinition(block);
-  if (!formDef) return {};
+  let container = block.querySelector('a[href]');
+  let formDef;
+  let pathname;
+  if (container) {
+    ({ pathname } = new URL(container.href));
+    formDef = await fetchForm(container.href);
+  } else {
+    ({ container, formDef } = extractFormDefinition(block));
+  }
+  let form;
+  let afbForm;
   // The authored definition, before rendering adds request context and runtime state to it.
   const definition = structuredClone(formDef);
-  const { form, afbForm } = await setupForm(formDef, {
-    editMode: block.classList.contains('edit-mode')
-      || new URLSearchParams(window.location.search).has('quick-edit'),
-  });
-  container.replaceWith(form);
+  if (formDef) {
+    ({ form, afbForm } = await setupForm(formDef, {
+      pathname,
+      block,
+      editMode: block.classList.contains('edit-mode'),
+    }));
+    container.replaceWith(form);
+  }
   // `form:rendered` { form, definition }: the form is in the page, before rules finish loading.
   block.dispatchEvent(new CustomEvent('form:rendered', { bubbles: true, detail: { form, definition } }));
   return { form, afbForm };
