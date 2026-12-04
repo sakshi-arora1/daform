@@ -1,4 +1,4 @@
-// Layout view: the form block renders as authored, without the rule engine.
+// Layout view (?quick-edit): formeditor.js makes the generic form block render without rules.
 // Run: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,7 +18,7 @@ const model = {
 
 test('quick-edit renders every field without starting the rule engine', async () => {
   const { window } = new JSDOM(
-    `<body><div class="form"><div><div><pre><code>${JSON.stringify(model)}</code></pre></div></div></div></body>`,
+    `<body><main><div class="form block"><div><div><pre><code>${JSON.stringify(model)}</code></pre></div></div></div></main></body>`,
     { url: 'https://main--site--org.aem.page/?quick-edit' },
   );
   Object.assign(globalThis, {
@@ -28,12 +28,19 @@ test('quick-edit renders every field without starting the rule engine', async ()
     CustomEvent: window.CustomEvent,
     CSSStyleSheet: window.CSSStyleSheet ?? class {},
     HTMLElement: window.HTMLElement,
+    MutationObserver: window.MutationObserver,
+    BroadcastChannel: undefined,
+    requestAnimationFrame: (callback) => setTimeout(callback, 0),
   });
+  await import('../blocks/form/formeditor.js');
   const { default: decorate } = await import('../blocks/form/form.js');
   const block = document.querySelector('.form');
-  const { form, afbForm } = await decorate(block);
+  assert.ok(block.classList.contains('edit-mode'));
+  const { afbForm } = await decorate(block);
+  const form = block.querySelector('form');
   assert.equal(afbForm, undefined);
-  assert.ok(form.classList.contains('edit-mode'));
-  assert.equal(form.dataset.rules, 'false');
+  assert.equal(form.dataset.rules, 'true');
   assert.equal(form.querySelectorAll('input').length, 2);
+  await new Promise((resolve) => { setTimeout(resolve, 10); });
+  assert.equal(form.querySelector('[data-id="b"]').dataset.itemId, 'b');
 });

@@ -1,6 +1,7 @@
 /*
  * Form editing support for DA's Layout view (the page loaded with `?quick-edit`). form.js only
- * renders; this module listens for its `form:rendered` event and:
+ * renders; this module marks the block `edit-mode` (so it renders without rules) and, for each
+ * rendered form:
  * - tags each rendered item with its stable id (`data-item-id`: the item's `id`, else `name`,
  *   else JSON pointer, as formItemIds in scripts/block-operator-sync.js assigns them), and its
  *   editable parts with the property they show (`data-item-prop`);
@@ -140,28 +141,56 @@ function attach(form, definition) {
   }).observe(form, { childList: true, subtree: true });
 }
 
-// form.js fires `form:rendered` on its block, but a re-rendered block can be built off-page, and
-// then the event never reaches the document. So catch it where it's dispatched.
-const { dispatchEvent } = EventTarget.prototype;
-EventTarget.prototype.dispatchEvent = function dispatchFormEvent(event) {
-  const result = dispatchEvent.call(this, event);
-  if (event?.type === 'form:rendered') {
-    const { form, definition } = event.detail ?? {};
-    if (form && definition) attach(form, definition);
-  }
-  return result;
-};
+// The form block is generic: it renders without rules when its block has `edit-mode`, and then
+// reads AEM-style `:items`/`:itemsOrder`. DA stores forms with a plain `items` array, so before
+// the block renders, mark it `edit-mode` and rewrite its JSON to that shape. The authored
+// definition is kept: it is what the sidebar edits and what rendered items are tagged from.
+const authored = new WeakMap();
 
-// An off-page block is swapped in later: highlight the selection once it's in the page.
-let swapPending = false;
-new MutationObserver(() => {
-  if (swapPending) return;
-  swapPending = true;
-  requestAnimationFrame(() => {
-    swapPending = false;
-    highlightItem(state.current, { scroll: false });
+function toAuthoring(container) {
+  const copy = { ...container };
+  if (!Array.isArray(copy.items)) return copy;
+  copy[':items'] = {};
+  copy[':itemsOrder'] = [];
+  copy.items.forEach((item, index) => {
+    let key = item?.name || item?.id || `item${index}`;
+    while (key in copy[':items']) key = `${key}_${index}`;
+    copy[':items'][key] = toAuthoring(item);
+    copy[':itemsOrder'].push(key);
   });
-}).observe(document.body, { childList: true, subtree: true });
+  delete copy.items;
+  return copy;
+}
+
+function prepare(block) {
+  if (authored.has(block)) return;
+  const code = block.querySelector('pre code');
+  let definition;
+  try {
+    definition = JSON.parse(code?.textContent ?? '');
+  } catch {
+    return;
+  }
+  if (!Array.isArray(definition?.items)) return;
+  authored.set(block, definition);
+  block.classList.add('edit-mode');
+  code.textContent = JSON.stringify(toAuthoring(definition));
+}
+
+// Synchronously on every change, so a block is prepared before form.js reads it, and each
+// rendered form (including one re-rendered after a property change) is tagged and highlighted.
+function scan() {
+  document.querySelectorAll('main .form.block').forEach((block) => {
+    prepare(block);
+    const form = block.querySelector('form');
+    if (form && authored.has(block) && !observed.has(form)) attach(form, authored.get(block));
+  });
+}
+
+new MutationObserver(scan).observe(document.body, {
+  childList: true, subtree: true, attributes: true, attributeFilter: ['class'],
+});
+scan();
 
 loadCSS(`${window.hlx?.codeBasePath ?? ''}/blocks/form/formeditor.css`);
 connection.requestSelection();
