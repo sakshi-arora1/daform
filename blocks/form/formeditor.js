@@ -10,8 +10,8 @@
  */
 import { loadCSS, toClassName } from '../../scripts/aem.js';
 
-const SELECT_MESSAGE = 'block-operator-select';
-const HELLO_MESSAGE = 'block-operator-hello';
+const SELECT_MESSAGE = 'form-block-field:select';
+const READY_MESSAGE = 'form-block-field:ready';
 const SITE_HOST = /^[a-z0-9-]+--([a-z0-9-]+)--([a-z0-9-]+)\.(?:preview\.da\.live|aem\.page|aem\.live)$/;
 
 const SELECTED_CLASS = 'block-operator-selected';
@@ -102,39 +102,10 @@ function siteOf(origin) {
   }
 }
 
-// The Form Editor extension is an iframe of the DA page, like this one: every other window in
-// the page tree is a candidate.
-function otherFrames() {
-  const found = [];
-  const walk = (win, depth) => {
-    let count = 0;
-    try {
-      count = win.length;
-    } catch {
-      return;
-    }
-    for (let i = 0; i < count; i += 1) {
-      let frame = null;
-      try {
-        frame = win[i];
-      } catch { /* not reachable */ }
-      if (frame) {
-        if (frame !== window) found.push(frame);
-        if (depth < 3) walk(frame, depth + 1);
-      }
-    }
-  };
-  try {
-    walk(window.top, 0);
-  } catch { /* no access to the top window */ }
-  return found;
-}
-
 const lower = (value) => String(value ?? '').toLowerCase();
 
 // On a local dev server the hostname doesn't name the site; take it from the extension's messages.
 const state = { current: null, site: siteOf(window.location.origin), last: null };
-const peers = new Map();
 
 const sameSelection = (a, b) => !!a && !!b && a.blockIndex === b.blockIndex
   && (a.itemId ?? null) === (b.itemId ?? null);
@@ -147,27 +118,14 @@ function isSelectMessage(data) {
     && lower(data.site) === lower(state.site.site));
 }
 
-function send(target, message, origin) {
-  try {
-    target.postMessage(message, origin);
-  } catch { /* the frame navigated away */ }
-}
-
-const hello = () => otherFrames().forEach((frame) => {
-  if (frame !== window.parent) send(frame, { type: HELLO_MESSAGE }, '*');
-});
-
-window.addEventListener('message', ({ data, source, origin }) => {
-  if (!source || source === window || !otherFrames().includes(source)) return;
-  if (data?.type === HELLO_MESSAGE) {
-    peers.set(source, origin);
-    if (!data.reply) send(source, { type: HELLO_MESSAGE, reply: true }, origin);
-    if (state.last) send(source, state.last, origin);
+// The DA page (window.parent) relays selections between this page and the Form Editor extension.
+window.addEventListener('message', ({ data, source }) => {
+  if (source !== window.parent) return;
+  if (data?.type === READY_MESSAGE) {
+    if (state.last) window.parent.postMessage(state.last, '*');
     return;
   }
-  if (peers.get(source) !== origin || !isSelectMessage(data) || sameSelection(data, state.last)) {
-    return;
-  }
+  if (!isSelectMessage(data) || sameSelection(data, state.last)) return;
   state.site ??= data.org && data.site ? { org: data.org, site: data.site } : null;
   state.last = data;
   state.current = data;
@@ -180,7 +138,7 @@ function publish(message) {
   };
   if (sameSelection(full, state.last)) return;
   state.last = full;
-  peers.forEach((origin, frame) => send(frame, full, origin));
+  window.parent.postMessage(full, '*');
 }
 
 // Capture, and no preventDefault: quick-edit keeps handling the same click.
@@ -243,4 +201,5 @@ new MutationObserver(() => {
 }).observe(document.body, { childList: true, subtree: true });
 
 loadCSS(`${window.hlx?.codeBasePath ?? ''}/blocks/form/formeditor.css`);
-hello();
+// Ask the DA page for the item the extension has selected.
+window.parent.postMessage({ type: READY_MESSAGE }, '*');
