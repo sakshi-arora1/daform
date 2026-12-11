@@ -13,6 +13,7 @@ export const MODEL_FILES = [
   '_checkbox-group.json', '_checkbox.json', '_file-input.json', '_text.json', '_image.json',
   '_panel.json', '_button.json', '_submit-button.json', '_reset-button.json', '_recaptcha.json',
   '_fragment.json', '_form.json',
+  '../../components/eudi-wallet-v1/_eudi-wallet-v1.json',
 ];
 
 // Components not offered by Insert: a fragment needs an AEM form to point to, and the form
@@ -116,6 +117,8 @@ export async function loadComponents(base = MODELS_URL) {
 /** The component of an item. */
 export function componentFor(item, components) {
   const byId = new Map(components.map((c) => [c.id, c]));
+  const custom = byId.get(item?.[':type']);
+  if (custom?.template['fd:viewType']) return custom;
   if (item?.fieldType === 'button') {
     const click = JSON.stringify(item.events?.click ?? '');
     if (item.buttonType === 'submit' || /submitForm/.test(click)) return byId.get('form-submit-button');
@@ -132,6 +135,7 @@ export function componentFor(item, components) {
 // Model field name → path in the AF item. Unlisted names in TOP_LEVEL are top-level; any
 // other name goes under `properties`.
 const PATHS = {
+  'fd:viewType': [':type'],
   'jcr:title': ['label', 'value'],
   hideTitle: ['label', 'visible'],
   textIsRich: ['richText'],
@@ -205,9 +209,9 @@ export function writeField(item, field, value) {
   if (INVERTED.has(field.name)) {
     stored = value ? false : undefined;
   } else if (field.component === 'boolean') {
-    // Unchecking stores false only when the model defaults to true.
+    // Explicit autofill opt-outs must override legacy autoComplete values.
     if (value) stored = true;
-    else stored = field.value === true ? false : undefined;
+    else stored = field.value === true || field.name === 'autofillEnabled' ? false : undefined;
   } else if (stored === '' || stored === null || (Array.isArray(stored) && !stored.length)) {
     stored = undefined;
   }

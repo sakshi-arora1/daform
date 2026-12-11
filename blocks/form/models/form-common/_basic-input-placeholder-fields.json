@@ -8,6 +8,9 @@
             "name": "placeholder",
             "label": "Placeholder text",
             "valueType": "string"
+        },
+        {
+            "...": "./_autofill-fields.json#/fields"
         }
     ]
 }

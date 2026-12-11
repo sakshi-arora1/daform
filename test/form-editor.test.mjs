@@ -177,6 +177,54 @@ test('new items follow the component template and get a unique name', () => {
   assert.equal(cm.newItem(byId('text-input'), model).name, 'textInput1');
 });
 
+test('inserts wallet buttons with their custom type and property sheet', () => {
+  const wallet = components.find((c) => c.id === 'eudi-wallet-v1');
+  assert.ok(wallet?.insertable);
+  const model = { items: [] };
+  const item = cm.newItem(wallet, model);
+  assert.equal(item.fieldType, 'button');
+  assert.equal(item[':type'], 'eudi-wallet-v1');
+  assert.equal(item.properties?.['fd:viewType'], undefined);
+  assert.equal(item.label.value, 'Fill from wallet');
+  assert.equal(cm.componentFor(item, components), wallet);
+  model.items.push(item);
+  assert.notEqual(cm.newItem(wallet, model).name, item.name);
+  const field = wallet.fields.find((f) => f.name === 'walletFieldMappings');
+  const mappings = '{"institution":"learning.awarding_institution"}';
+  const edited = cm.writeField(item, field, mappings);
+  const roundTrip = fm.readFormBlock(docHtml(JSON.stringify({ items: [edited] })), 1);
+  assert.equal(roundTrip.model.items[0].properties.walletFieldMappings, mappings);
+  assert.equal(cm.componentFor(roundTrip.model.items[0], components), wallet);
+  assert.equal(cm.componentFor({ fieldType: 'button' }, components).id, 'form-button');
+  assert.equal(cm.componentFor({ fieldType: 'button', buttonType: 'reset' }, components).id, 'form-reset-button');
+  const submit = { fieldType: 'button', ':type': 'form-button', buttonType: 'submit' };
+  assert.equal(cm.componentFor(submit, components).id, 'form-submit-button');
+});
+
+test('offers conditional autofill settings on input components and retains explicit opt-outs', () => {
+  const ids = ['text-input', 'multiline-input', 'email', 'telephone-input', 'number-input',
+    'date-input', 'drop-down', 'radio-group', 'checkbox-group', 'checkbox'];
+  ids.forEach((id) => {
+    const component = components.find((c) => c.id === id);
+    const enabled = component.fields.find((f) => f.name === 'autofillEnabled');
+    const purpose = component.fields.find((f) => f.name === 'autofillFieldKeyword');
+    assert.ok(enabled, `${id} has Enable Autofill`);
+    assert.ok(purpose, `${id} has Autofill Attribute`);
+    assert.equal(cm.isShown(purpose, {}, component.fields), false);
+    let item = { fieldType: id, autoComplete: 'email', properties: { colspan: '6' } };
+    item = cm.writeField(item, enabled, true);
+    item = cm.writeField(item, purpose, 'given-name');
+    assert.equal(cm.isShown(purpose, item, component.fields), true);
+    item = cm.writeField(item, enabled, false);
+    assert.equal(item.properties.autofillEnabled, false, `${id} preserves disabling legacy autofill`);
+    assert.equal(item.properties.autofillFieldKeyword, 'given-name');
+    assert.equal(item.properties.colspan, '6');
+    assert.equal(cm.isShown(purpose, item, component.fields), false);
+  });
+  const button = components.find((c) => c.id === 'form-button');
+  assert.ok(!button.fields.some((f) => f.name === 'autofillEnabled'));
+});
+
 test('panel fields follow their conditions', () => {
   const panel = components.find((c) => c.id === 'panel');
   const minOccur = panel.fields.find((f) => f.name === 'minOccur');
@@ -215,7 +263,7 @@ test('every insertable component gets an outline icon', async () => {
   assert.ok(mapped.length > 10);
 });
 
-test('sidebar saves paired options atomically through the DA document bridge', async () => {
+test('sidebar saves options, autofill and wallet settings through the DA document bridge', async () => {
   document.body.innerHTML = '<div id="app"></div><dialog id="insert-dialog"></dialog>';
   globalThis.CSS = { escape: (value) => value };
   // There is no parent DA frame in this test, so no broadcast transport is needed.
@@ -274,11 +322,52 @@ test('sidebar saves paired options atomically through the DA document bridge', a
   assert.equal(next.default, 'b');
   assert.equal(document.activeElement.getAttribute('aria-label'), 'Move option 1');
 
+  const change = async (selector, value) => {
+    const control = document.querySelector(selector);
+    assert.ok(control, selector);
+    if (control.type === 'checkbox') control.checked = value;
+    else control.value = value;
+    control.dispatchEvent(new window.Event('change', { bubbles: true }));
+    await settle();
+  };
+  assert.equal(document.querySelector('#fe-field-autofillFieldKeyword'), null);
+  await change('#fe-field-autofillEnabled', true);
+  await change('#fe-field-autofillFieldKeyword', 'country');
+  assert.deepEqual(fm.readFormBlock(live.html, 1).model.items[0].properties, {
+    autofillEnabled: true, autofillFieldKeyword: 'country',
+  });
+  await change('#fe-field-autofillEnabled', false);
+  assert.equal(fm.readFormBlock(live.html, 1).model.items[0].properties.autofillEnabled, false);
+  assert.equal(document.querySelector('#fe-field-autofillFieldKeyword'), null);
+
+  document.querySelector('[aria-label="Form outline"]').click();
+  const dialog = document.querySelector('#insert-dialog');
+  dialog.showModal = () => dialog.setAttribute('open', '');
+  dialog.close = () => dialog.removeAttribute('open');
+  document.querySelector('.fe-row[data-key="row:0"] [aria-label="Insert after"]').click();
+  const walletButton = [...dialog.querySelectorAll('.fe-component')]
+    .find((button) => button.querySelector('.fe-component-id').textContent === 'eudi-wallet-v1');
+  assert.ok(walletButton, 'wallet is available in Insert');
+  walletButton.click();
+  await settle();
+  const wallet = fm.readFormBlock(live.html, 1).model.items[1];
+  assert.equal(wallet[':type'], 'eudi-wallet-v1');
+  document.querySelector('.fe-row[data-key="row:1"]').dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true }));
+  const mappingSelector = '#fe-field-walletFieldMappings';
+  assert.equal(document.querySelector(mappingSelector)?.tagName, 'TEXTAREA');
+  await change(mappingSelector, '{\n  "institution": "learning.awarding_institution"\n}');
+  const savedWallet = fm.readFormBlock(live.html, 1).model.items[1];
+  const savedMappings = savedWallet.properties.walletFieldMappings;
+  assert.equal(JSON.parse(savedMappings).institution, 'learning.awarding_institution');
+
+  document.querySelector('[aria-label="Form outline"]').click();
+  document.querySelector('.fe-row[data-key="row:0"]').dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true }));
+  const saveCount = saved.length;
   live = { ...live, editable: false };
   receive(live);
   document.querySelector('.form-options-editor button').click();
   await settle();
-  assert.equal(saved.length, 1, 'read-only does not save');
+  assert.equal(saved.length, saveCount, 'read-only does not save');
   assert.ok(document.querySelector('.form-options-editor').disabled);
   delete globalThis.formEditorTestSdk;
 });

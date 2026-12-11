@@ -23,6 +23,9 @@
             "name": "default",
             "label": "Default option",
             "valueType": "string"
+        },
+        {
+            "...": "./_autofill-fields.json#/fields"
         }
     ]
 }

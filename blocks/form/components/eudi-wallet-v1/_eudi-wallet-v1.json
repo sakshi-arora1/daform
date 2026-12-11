@@ -1,0 +1,58 @@
+{
+  "definitions": [
+    {
+      "title": "EUDI Wallet V1",
+      "id": "eudi-wallet-v1",
+      "plugins": {
+        "xwalk": {
+          "page": {
+            "resourceType": "core/fd/components/form/button/v1/button",
+            "template": {
+              "jcr:title": "Fill from wallet",
+              "name": "walletV1",
+              "fieldType": "button",
+              "fd:viewType": "eudi-wallet-v1",
+              "enabled": true,
+              "visible": true,
+              "colspan": "12"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "models": [
+    {
+      "id": "eudi-wallet-v1",
+      "fields": [
+        {
+          "component": "text",
+          "name": "name",
+          "label": "Name",
+          "valueType": "string",
+          "required": true
+        },
+        {
+          "component": "text",
+          "name": "jcr:title",
+          "label": "Button label",
+          "valueType": "string"
+        },
+        {
+          "component": "textarea",
+          "name": "walletFieldMappings",
+          "label": "Additional wallet field mappings",
+          "description": "Optional JSON overrides mapping field names to wallet attributes when the same autofill purpose has a different credential meaning. For example: {\"institution\":\"learning.awarding_institution\"}. Other fields use the component's generic-purpose mappings. Autofill must be enabled.",
+          "valueType": "string"
+        },
+        {
+          "component": "boolean",
+          "name": "visible",
+          "label": "Show component",
+          "valueType": "boolean",
+          "value": true
+        }
+      ]
+    }
+  ]
+}

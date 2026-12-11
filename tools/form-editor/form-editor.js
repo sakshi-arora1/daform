@@ -526,7 +526,7 @@ function fieldControl(field, value, id, commit, disabled) {
       id, class: 'nx-input', rows: 4, disabled, placeholder: 'One value per line', value: [value ?? []].flat().join('\n'), onchange: (e) => commit(e.target.value.split('\n').map((v) => v.trim()).filter(Boolean)),
     });
   }
-  if (field.component === 'richtext') {
+  if (field.component === 'richtext' || field.component === 'textarea') {
     return h('textarea', {
       id, class: 'nx-input', rows: 3, disabled, value: value ?? '', onchange: (e) => commit(e.target.value),
     });

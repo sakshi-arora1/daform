@@ -22,6 +22,7 @@ const NAMES = {
   'form-image': 'image',
   panel: 'layout',
   'form-button': 'checkmark',
+  'eudi-wallet-v1': 'lock',
   'form-submit-button': 'send',
   'form-reset-button': 'refresh',
   captcha: 'lock',
