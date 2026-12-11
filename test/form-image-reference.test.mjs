@@ -108,3 +108,38 @@ test('both form writers expose private logos to native image processing and rebu
   writeWalletIconAssets(block, noAssets);
   assert.equal(block.querySelectorAll('img').length, 1, 'saving twice does not duplicate metadata');
 });
+
+test('DA canvas resolves only its own source-storage icons through the native site-relative route', () => {
+  const source = '/demo-org/demo-site/.demo/wallet.png';
+  const model = {
+    items: [{ ':type': 'eudi-wallet-v1', properties: { walletIcon: source } }],
+  };
+  for (const nativeSource of [source, `https://content.da.live${source}`, null]) {
+    const { window } = new JSDOM('<div class="form"></div>', {
+      url: 'https://eu-wallet--demo-site--demo-org.preview.da.live/demo?quick-edit',
+    });
+    const block = window.document.querySelector('.form');
+    if (nativeSource) {
+      writeWalletIconAssets(block, model);
+      block.querySelector('img').setAttribute('src', nativeSource);
+    }
+    const rendered = structuredClone(model);
+    resolveWalletIconAssets(block, rendered);
+    assert.equal(rendered.items[0].properties.walletIcon, '/.demo/wallet.png');
+    assert.equal(model.items[0].properties.walletIcon, source, 'the saved property is unchanged');
+    assert.equal(block.children.length, 0, 'metadata is not rendered');
+  }
+  for (const [url, src] of [
+    ['https://eu-wallet--demo-site--demo-org.aem.page/demo', source],
+    ['https://eu-wallet--other-site--demo-org.preview.da.live/demo', source],
+    ['https://eu-wallet--demo-site--demo-org.preview.da.live/demo', '/other-org/demo-site/.demo/wallet.png'],
+    ['https://eu-wallet--demo-site--demo-org.preview.da.live/demo', `https://images.example.test${source}`],
+    ['https://eu-wallet--demo-site--demo-org.preview.da.live/demo', './media_processed.png'],
+  ]) {
+    const { window } = new JSDOM('<div class="form"></div>', { url });
+    const rendered = { items: [{ ':type': 'eudi-wallet-v1', properties: { walletIcon: src } }] };
+    const block = window.document.querySelector('.form');
+    resolveWalletIconAssets(block, rendered);
+    assert.equal(rendered.items[0].properties.walletIcon, src);
+  }
+});
