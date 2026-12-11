@@ -7,6 +7,7 @@ import GoogleReCaptcha from './integrations/recaptcha.js';
 import componentDecorator from './mappings.js';
 import { handleSubmit } from './submit.js';
 import getAutocomplete from './autofill.js';
+import { resolveWalletIconAssets } from '../../scripts/form-wallet-assets.js';
 import {
   createButton,
   createDropdownUsingEnum,
@@ -511,6 +512,7 @@ export default async function decorate(block) {
   if (!formDef) return {};
   // The authored definition, before rendering adds request context and runtime state to it.
   const definition = structuredClone(formDef);
+  resolveWalletIconAssets(block, formDef);
   const { form, afbForm } = await setupForm(formDef, {
     editMode: block.classList.contains('edit-mode')
       || new URLSearchParams(window.location.search).has('quick-edit'),

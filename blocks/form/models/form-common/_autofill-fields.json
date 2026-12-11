@@ -4,7 +4,6 @@
             "component": "boolean",
             "name": "autofillEnabled",
             "label": "Enable Autofill",
-            "description": "Allow browser autofill using the native HTML autocomplete attribute.",
             "valueType": "boolean",
             "value": false
         },
@@ -12,7 +11,6 @@
             "component": "select",
             "name": "autofillFieldKeyword",
             "label": "Autofill Attribute",
-            "description": "Standard values set the HTML autocomplete token. Additional purposes use autocomplete=\"on\" and let the browser infer the field from its label, name, and context. Suggestions depend on browser support and saved information.",
             "valueType": "string",
             "condition": {
                 "===": [

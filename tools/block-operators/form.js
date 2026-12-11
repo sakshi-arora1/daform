@@ -11,6 +11,7 @@ import {
 } from './shared.js';
 import { componentTitle, createModelInspector, INSPECTOR_CSS } from './form-inspector.js';
 import { formItemIds } from '../../scripts/block-operator-sync.js';
+import { writeWalletIconAssets } from '../../scripts/form-wallet-assets.js';
 
 const ITEM_POINTER = /^(\/items\/\d+)+$/;
 
@@ -157,6 +158,7 @@ function serialize(form) {
   let json = JSON.stringify(form.model, null, form.text.includes('\n') ? indent || 2 : undefined);
   if (form.encoded) json = JSON.stringify(json);
   form.code.textContent = json;
+  writeWalletIconAssets(form.block, form.model);
   return form.block.outerHTML;
 }
 

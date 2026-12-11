@@ -286,13 +286,14 @@ test('sidebar saves options, autofill and wallet settings through the DA documen
   let receive;
   const saved = [];
   const uploads = [];
+  const uploadedIcon = 'https://content.da.live/demo-org/demo-site/forms/.relocation/wallet.png';
   globalThis.formEditorTestSdk = {
     context: { org: 'demo-org', site: 'demo-site', path: '/forms/relocation' },
     capabilities: { liveDocument: 1 },
     actions: {
       daFetch: async (url, options) => {
         uploads.push({ url, options });
-        return Response.json({ source: { contentUrl: 'https://images.example.test/wallet.png' } });
+        return Response.json({ source: { contentUrl: uploadedIcon } });
       },
       subscribeLiveDocument: (callback) => { receive = callback; callback(live); },
       sendHTML: async (html, options) => {
@@ -372,7 +373,9 @@ test('sidebar saves options, autofill and wallet settings through the DA documen
   await settle();
   const savedWallet = fm.readFormBlock(live.html, 1).model.items[1];
   assert.equal(savedWallet.properties.walletEndpoint, 'https://verifier.example.test/service/');
-  assert.equal(savedWallet.properties.walletIcon, 'https://images.example.test/wallet.png');
+  assert.equal(savedWallet.properties.walletIcon, uploadedIcon);
+  const savedDocument = new DOMParser().parseFromString(saved.at(-1).html, 'text/html');
+  assert.equal(savedDocument.querySelector('img')?.getAttribute('src'), uploadedIcon);
   assert.equal(uploads.length, 1);
   assert.match(uploads[0].url, /^https:\/\/admin\.da\.live\/source\/demo-org\/demo-site\/forms\/\.relocation\/wallet-[\w-]+\.png$/);
   assert.equal(uploads[0].options.method, 'POST');

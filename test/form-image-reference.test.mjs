@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { uploadDaImage } from '../scripts/da-image-upload.js';
 import createImageReference from '../scripts/form-image-reference.js';
+import { writeWalletIconAssets, resolveWalletIconAssets } from '../scripts/form-wallet-assets.js';
 
 test('DA image uploads use the existing source API and reject unsafe files and failed responses', async () => {
   const calls = [];
@@ -63,4 +64,47 @@ test('an image upload cannot overwrite a field after its selection or document c
   assert.deepEqual(commits, []);
   assert.match(errors[0], /selected field changed/);
   assert.match(control.querySelector('[role="alert"]').textContent, /selected field changed/);
+});
+
+test('both form writers expose private logos to native image processing and rebuild bindings on edits', async () => {
+  const { window } = new JSDOM('<body><main><div><div class="form"><div><div><pre><code></code></pre></div></div></div></div></main></body>');
+  Object.assign(globalThis, {
+    window, document: window.document, Node: window.Node, DOMParser: window.DOMParser,
+  });
+  const { readFormBlock, blockHtml } = await import('../tools/form-editor/form-model.js');
+  const { replaceItem } = await import('../tools/block-operators/form.js');
+  const source = '/demo-org/demo-site/forms/.demo/wallet.png';
+  const wallet = {
+    name: 'wallet', fieldType: 'button', ':type': 'eudi-wallet-v1', properties: { walletIcon: source },
+  };
+  const model = { items: [{ fieldType: 'panel', items: [wallet] }] };
+  const block = window.document.querySelector('.form');
+  block.querySelector('code').textContent = JSON.stringify(model);
+  const parsed = readFormBlock(window.document.body.innerHTML, 0);
+  const html = blockHtml(parsed, model);
+  const written = new JSDOM(html).window.document;
+  assert.equal(written.querySelector('img').getAttribute('src'),
+    `https://content.da.live${source}`);
+  assert.equal(JSON.parse(written.querySelector('code').textContent).items[0].items[0].properties.walletIcon, source);
+  const updated = replaceItem(html, '/items/0/items/0', {
+    ...wallet, properties: { walletIcon: 'https://images.example.test/other.png' },
+  });
+  const operatorBlock = new JSDOM(updated).window.document.querySelector('.form');
+  assert.equal(operatorBlock.querySelectorAll('img').length, 1, 'the old asset is replaced');
+  assert.equal(operatorBlock.querySelector('img').getAttribute('src'), 'https://images.example.test/other.png');
+
+  const runtime = structuredClone(model);
+  const runtimeBlock = written.querySelector('.form');
+  runtimeBlock.querySelector('img').setAttribute('src', './media_processed.png');
+  resolveWalletIconAssets(runtimeBlock, runtime);
+  assert.equal(runtime.items[0].items[0].properties.walletIcon, './media_processed.png');
+  assert.equal(runtimeBlock.querySelectorAll('img').length, 0);
+  assert.equal(model.items[0].items[0].properties.walletIcon, source);
+
+  const cleared = replaceItem(updated, '/items/0/items/0', { ...wallet, properties: {} });
+  assert.equal(new JSDOM(cleared).window.document.querySelectorAll('img').length, 0);
+  const noAssets = structuredClone(model);
+  writeWalletIconAssets(block, noAssets);
+  writeWalletIconAssets(block, noAssets);
+  assert.equal(block.querySelectorAll('img').length, 1, 'saving twice does not duplicate metadata');
 });

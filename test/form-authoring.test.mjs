@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
+import { writeWalletIconAssets } from '../scripts/form-wallet-assets.js';
 
 const model = {
   id: 'f1',
@@ -24,8 +25,11 @@ const model = {
 };
 
 test('quick-edit renders every field without starting the rule engine', async () => {
+  const definition = structuredClone(model);
+  const source = '/org/site/.demo/wallet.png';
+  definition.items[2].properties = { walletIcon: source };
   const { window } = new JSDOM(
-    `<body><div class="form"><div><div><pre><code>${JSON.stringify(model)}</code></pre></div></div></div></body>`,
+    `<body><div class="form"><div><div><pre><code>${JSON.stringify(definition)}</code></pre></div></div></div></body>`,
     { url: 'https://main--site--org.aem.page/?quick-edit' },
   );
   Object.assign(globalThis, {
@@ -39,6 +43,11 @@ test('quick-edit renders every field without starting the rule engine', async ()
   window.hlx = { codeBasePath: new URL('../', import.meta.url).href.replace(/\/$/, '') };
   const { default: decorate } = await import('../blocks/form/form.js');
   const block = document.querySelector('.form');
+  writeWalletIconAssets(block, definition);
+  // Preview processing rewrites the native source image, not the URL inside JSON.
+  block.querySelector('img').setAttribute('src', './media_wallet.png');
+  let authored;
+  block.addEventListener('form:rendered', (event) => { authored = event.detail.definition; });
   const { form, afbForm } = await decorate(block);
   assert.equal(afbForm, undefined);
   assert.ok(form.classList.contains('edit-mode'));
@@ -47,6 +56,9 @@ test('quick-edit renders every field without starting the rule engine', async ()
   const wallet = form.querySelector('.eudi-wallet-v1-button');
   assert.ok(wallet);
   assert.equal(wallet.disabled, true, 'authoring does not connect to a wallet');
+  assert.equal(wallet.querySelector('img').src, 'https://main--site--org.aem.page/media_wallet.png');
+  assert.equal(authored.items[2].properties.walletIcon, source, 'the authored URL is not overwritten');
+  assert.equal(block.querySelectorAll('img').length, 1, 'asset metadata is not shown beside the form');
   wallet.click();
   assert.equal(form.querySelector('.eudi-wallet-v1-dialog').open, false);
 });
