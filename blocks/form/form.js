@@ -6,6 +6,7 @@ import {
 import GoogleReCaptcha from './integrations/recaptcha.js';
 import componentDecorator from './mappings.js';
 import { handleSubmit } from './submit.js';
+import getAutocomplete from './autofill.js';
 import {
   createButton,
   createDropdownUsingEnum,
@@ -170,7 +171,7 @@ function inputDecorator(field, element) {
       input.title = stripTags(field.tooltip, '');
     }
     input.readOnly = field.readOnly;
-    input.autocomplete = field.autoComplete ?? 'off';
+    input.autocomplete = getAutocomplete(field);
     input.disabled = field.enabled === false;
     if (field.fieldType === 'drop-down' && field.readOnly) {
       input.disabled = true;
@@ -306,16 +307,16 @@ export async function generateFormRendition(panel, container, formId, getItems =
   await componentDecorator(container, panel, null, formId);
 }
 
-export async function createForm(formDef, data) {
+export async function createForm(formDef, data, formId = extractIdFromUrl(formDef.action)) {
   const { action: formPath } = formDef;
   const form = document.createElement('form');
   form.dataset.action = formPath;
   form.dataset.source = 'aem';
+  form.dataset.id = formId;
   form.noValidate = true;
   if (formDef.appliedCssClassNames) {
     form.className = formDef.appliedCssClassNames;
   }
-  const formId = extractIdFromUrl(formPath); // formDef.id returns $form after getState()
   await generateFormRendition(formDef, form, formId);
 
   let captcha;
@@ -342,7 +343,7 @@ export async function createForm(formDef, data) {
   }
 
   form.addEventListener('reset', async () => {
-    const response = await createForm(formDef);
+    const response = await createForm(formDef, undefined, formId);
     if (response?.form) {
       document.querySelector(`[data-action="${form?.dataset?.action}"]`)?.replaceWith(response?.form);
     }
@@ -487,7 +488,10 @@ async function setupForm(formDef, { editMode = false } = {}) {
   } else {
     afModule = await import('./rules/index.js');
     addRequestContextToForm(formDef);
-    ({ form, afbForm } = await afModule.initAdaptiveForm(formDef, createForm));
+    // Runtime state uses $form as its id; subscriptions need the authored form's id.
+    const formId = formDef.id;
+    const renderForm = (state, data) => createForm(state, data, formId);
+    ({ form, afbForm } = await afModule.initAdaptiveForm(formDef, renderForm));
   }
   form.dataset.source = 'aem';
   form.dataset.rules = !editMode;
