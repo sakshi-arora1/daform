@@ -39,11 +39,20 @@
           "valueType": "string"
         },
         {
-          "component": "textarea",
-          "name": "walletFieldMappings",
-          "label": "Additional wallet field mappings",
-          "description": "Optional JSON overrides mapping field names to wallet attributes when the same autofill purpose has a different credential meaning. For example: {\"institution\":\"learning.awarding_institution\"}. Other fields use the component's generic-purpose mappings. Autofill must be enabled.",
-          "valueType": "string"
+          "component": "text",
+          "name": "walletEndpoint",
+          "label": "Wallet Endpoint",
+          "description": "HTTPS base URL of the compatible verifier backend. The component adds ui/presentations/v2 and the other verifier API paths.",
+          "valueType": "string",
+          "value": "https://dev.verifier-backend.eudiw.dev/"
+        },
+        {
+          "component": "reference",
+          "name": "walletIcon",
+          "label": "Wallet icon",
+          "description": "Upload or select an image for the wallet button. Leave empty to use the reference wallet logo.",
+          "valueType": "string",
+          "multi": false
         },
         {
           "component": "boolean",

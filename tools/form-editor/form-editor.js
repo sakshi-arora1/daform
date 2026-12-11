@@ -16,6 +16,8 @@ import {
 } from './components.js';
 import { iconFor, loadIcons } from './icons.js';
 import { createOptionsEditor, hasOptionFields, OPTIONS_EDITOR_CSS } from './form-options-editor.js';
+import createImageReference from '../../scripts/form-image-reference.js';
+import { uploadDaImage } from '../../scripts/da-image-upload.js';
 
 const ICONS = {
   add: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>',
@@ -575,7 +577,19 @@ function renderField(field, item, path, disabled) {
     return h('p', { class: 'fe-help', text: plainText(field.label || field.description) });
   }
   const error = state.fieldErrors.get(field.name);
-  const control = fieldControl(field, error ? error.value : value, id, commit, disabled);
+  const expectedHtml = state.live?.html;
+  const expectedBlock = state.live?.blockIndex;
+  const control = field.component === 'reference' && field.name === 'walletIcon'
+    ? createImageReference(document, {
+      id,
+      value,
+      disabled,
+      commit,
+      isCurrent: () => state.live?.editable && state.live.html === expectedHtml
+        && state.live.blockIndex === expectedBlock && samePath(state.selected, path),
+      onError: (failure) => setMessage(failure.message),
+      upload: (file) => uploadDaImage(file, { sdk: state.sdk }),
+    }) : fieldControl(field, error ? error.value : value, id, commit, disabled);
   if (error) control.setAttribute('aria-invalid', 'true');
   return h('div', { class: `fe-field${error ? ' has-error' : ''}`, 'data-key': `field:${field.name}` }, [
     h('label', { for: id, class: 'fe-field-label' }, [

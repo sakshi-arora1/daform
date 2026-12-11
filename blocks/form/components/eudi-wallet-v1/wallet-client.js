@@ -1,7 +1,22 @@
 const VERIFIER = 'https://dev.verifier-backend.eudiw.dev';
 
-async function request(path, options, signal) {
-  return fetch(`${VERIFIER}${path}`, {
+function verifierEndpoint(value = VERIFIER) {
+  let url;
+  try {
+    if (typeof value !== 'string') throw new Error();
+    url = new URL(value.trim() || VERIFIER);
+  } catch {
+    throw new Error('Wallet Endpoint must be an HTTPS base URL.');
+  }
+  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {
+    throw new Error('Wallet Endpoint must use HTTPS without credentials, a query or a fragment.');
+  }
+  if (!url.pathname.endsWith('/')) url.pathname += '/';
+  return url;
+}
+
+async function request(path, options, signal, endpoint) {
+  return fetch(new URL(path.replace(/^\//, ''), verifierEndpoint(endpoint)).href, {
     cache: 'no-store',
     credentials: 'omit',
     redirect: 'error',
@@ -37,13 +52,14 @@ export function buildWalletRequest(groups) {
   };
 }
 
-export async function createWalletRequest(groups, signal) {
+export async function createWalletRequest(groups, signal, walletEndpoint) {
+  const endpoint = verifierEndpoint(walletEndpoint);
   const body = buildWalletRequest(groups);
   const response = await request('/ui/presentations/v2', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'image/png' },
     body: JSON.stringify(body),
-  }, signal);
+  }, signal, endpoint.href);
   if (!response.ok) {
     throw new Error(`The test verifier could not create the request (HTTP ${response.status}).`);
   }
@@ -58,12 +74,13 @@ export async function createWalletRequest(groups, signal) {
     throw new Error('The verifier returned an invalid wallet link.');
   }
   if (!transactionId || !['haip-vp:', 'openid4vp:', 'eudi-openid4vp:'].includes(uri.protocol)
-    || !uri.searchParams.get('client_id') || requestUri.origin !== VERIFIER
+    || !uri.searchParams.get('client_id') || requestUri.origin !== endpoint.origin
     || response.headers.get('Content-Type')?.split(';')[0] !== 'image/png') {
     throw new Error('The verifier did not return a valid transaction, wallet link and QR image.');
   }
   return {
     transactionId,
+    walletEndpoint: endpoint.href,
     authorizationUri,
     nonce: body.nonce,
     clientId: uri.searchParams.get('client_id'),
@@ -83,7 +100,7 @@ async function validatePresentation(presentation, group, session, signal) {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
     body: body.toString(),
-  }, signal);
+  }, signal, session.walletEndpoint);
   if (!response.ok) {
     throw new Error(`Credential validation failed (HTTP ${response.status}). No fields were changed.`);
   }
@@ -104,7 +121,7 @@ async function validatePresentation(presentation, group, session, signal) {
 async function checkWalletFailure(session, signal) {
   const response = await request(`/ui/presentations/${encodeURIComponent(session.transactionId)}/events`, {
     headers: { Accept: 'application/json' },
-  }, signal);
+  }, signal, session.walletEndpoint);
   if (response.status === 404) throw new Error('The wallet request expired. Please start again.');
   if (!response.ok) {
     throw new Error(`The wallet request status could not be read (HTTP ${response.status}).`);
@@ -136,7 +153,7 @@ async function checkWalletFailure(session, signal) {
 export async function readWalletResponse(session, groups, signal) {
   const response = await request(`/ui/presentations/${encodeURIComponent(session.transactionId)}`, {
     headers: { Accept: 'application/json' },
-  }, signal);
+  }, signal, session.walletEndpoint);
   if (response.status === 404) throw new Error('The wallet request expired. Please start again.');
   if (!response.ok && response.status !== 400) {
     throw new Error(`The wallet result could not be read (HTTP ${response.status}).`);

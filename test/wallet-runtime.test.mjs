@@ -74,6 +74,20 @@ test('wallet mappings reject malformed configuration and ambiguous field names',
   assert.throws(() => collectWalletMappings(form, '{"custom":"pid.given_name"}'), /unique/);
 });
 
+test('institution is not mistaken for an employer when mappings are not authored', () => {
+  const form = {
+    items: [field('institution', 'organization'), field('employer', 'organization')],
+  };
+  const plan = collectWalletMappings(form);
+  assert.deepEqual(plan.manual, ['institution']);
+  assert.equal(plan.groups.length, 1);
+  assert.equal(plan.groups[0].mappings.length, 1);
+  assert.equal(plan.groups[0].mappings[0].target, form.items[1]);
+  assert.deepEqual(plan.groups[0].mappings[0].claimPath, [
+    'eu.europa.ec.eudi.employee.1', 'employer_name',
+  ]);
+});
+
 test('prefill preserves existing and changed fields, converts enums, and rejects invalid dates', () => {
   const form = {
     items: [
@@ -179,4 +193,74 @@ test('distinguishes pending, declined, expired and invalid verifier responses', 
   await assert.rejects(readWalletResponse(session, [], signal()), /expired/);
   mode = 'invalid';
   await assert.rejects(readWalletResponse(session, [], signal()), /unexpected wallet response/);
+});
+
+test('keeps create, polling, events and both validation formats on the configured verifier base', async (t) => {
+  const base = 'https://wallet-verifier.example.test/service/';
+  const { groups } = collectWalletMappings({
+    items: [field('given', 'given-name'), field('employee', 'employee-id')],
+  });
+  const calls = [];
+  let pending = true;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push(url);
+    assert.ok(url.startsWith(base));
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.cache, 'no-store');
+    assert.equal(options.redirect, 'error');
+    if (url.endsWith('/v2')) {
+      return new Response('QR', {
+        headers: {
+          'Content-Type': 'image/png',
+          'Transaction-Id': session.transactionId,
+          'Authorization-Request-Uri': `haip-vp://?client_id=demo-client&request_uri=${encodeURIComponent(`${base}wallet/request`)}`,
+        },
+      });
+    }
+    if (url.endsWith('/events')) return json({ transaction_id: session.transactionId, events: [] });
+    if (url.endsWith(session.transactionId)) {
+      return pending ? json({ error: 'PresentationNotSubmitted' }, 400)
+        : json({ vp_token: Object.fromEntries(groups.map((g) => [g.id, ['test-presentation']])) });
+    }
+    if (url.endsWith('/sdJwtVc')) return json({ vct: groups[0].type, given_name: 'Demo' });
+    return json([{ docType: groups[1].type, attributes: {} }]);
+  });
+  const transaction = await createWalletRequest(groups, signal(), base.slice(0, -1));
+  assert.equal(transaction.walletEndpoint, base);
+  assert.equal(await readWalletResponse(transaction, groups, signal()), null);
+  pending = false;
+  const claims = await readWalletResponse(transaction, groups, signal());
+  assert.equal(claims.get(groups[0].id).given_name, 'Demo');
+  assert.deepEqual(calls, [
+    `${base}ui/presentations/v2`,
+    `${base}ui/presentations/${session.transactionId}`,
+    `${base}ui/presentations/${session.transactionId}/events`,
+    `${base}ui/presentations/${session.transactionId}`,
+    `${base}utilities/validations/sdJwtVc`,
+    `${base}utilities/validations/msoMdoc/deviceResponse`,
+  ]);
+});
+
+test('rejects invalid verifier endpoints before fetching and foreign request URI origins', async (t) => {
+  const { groups } = collectWalletMappings({ items: [field('given', 'given-name')] });
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('QR', {
+    headers: {
+      'Content-Type': 'image/png',
+      'Transaction-Id': session.transactionId,
+      'Authorization-Request-Uri': `haip-vp://?client_id=demo-client&request_uri=${encodeURIComponent(`${verifier}/wallet/request`)}`,
+    },
+  }));
+  for (const endpoint of [
+    'http://example.test', 'not a URL', 'https://user:secret@example.test',
+    'https://example.test?unexpected=true', 'https://example.test#fragment', {},
+  ]) {
+    // eslint-disable-next-line no-await-in-loop
+    await assert.rejects(createWalletRequest(groups, signal(), endpoint), /Wallet Endpoint/);
+  }
+  assert.equal(fetch.mock.callCount(), 0);
+  await assert.rejects(
+    createWalletRequest(groups, signal(), 'https://other-verifier.example.test/'),
+    /valid transaction/,
+  );
+  await createWalletRequest(groups, signal(), `${verifier}/`);
 });

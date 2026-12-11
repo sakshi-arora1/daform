@@ -14,7 +14,9 @@ function createElement(tag, className, text) {
 export default function decorate(element, field, container, formId) {
   const button = element.querySelector('button');
   element.classList.add('eudi-wallet-v1');
-  const brand = createElement('span', 'eudi-wallet-v1-brand');
+  const brand = createElement('img', 'eudi-wallet-v1-brand');
+  brand.alt = '';
+  brand.referrerPolicy = 'no-referrer';
   brand.setAttribute('aria-hidden', 'true');
   button.type = 'button';
   const label = createElement('span', 'eudi-wallet-v1-button-label', field.label?.value || 'Fill from wallet');
@@ -24,6 +26,23 @@ export default function decorate(element, field, container, formId) {
   const status = createElement('p', 'eudi-wallet-v1-status');
   status.id = `${button.id}-status`;
   status.setAttribute('role', 'status');
+  const updateBrand = (value) => {
+    const source = value || new URL('./wallet-logo.png', import.meta.url).href;
+    try {
+      const url = new URL(source, document.baseURI);
+      if (value && (!['https:', 'http:'].includes(url.protocol) || url.username || url.password)) {
+        throw new Error('Wallet icon must be an HTTP(S) image URL without credentials.');
+      }
+      if (brand.src !== url.href) brand.src = url.href;
+    } catch (error) {
+      brand.removeAttribute('src');
+      status.textContent = `Wallet icon could not be displayed: ${error.message}`;
+    }
+  };
+  brand.addEventListener('error', () => {
+    status.textContent = 'Wallet icon could not be loaded. Check the image in component properties.';
+  });
+  updateBrand(field.properties?.walletIcon);
   button.setAttribute('aria-describedby', status.id);
   const dialog = createElement('dialog', 'eudi-wallet-v1-dialog');
   dialog.setAttribute('aria-labelledby', `${button.id}-dialog-title`);
@@ -50,6 +69,7 @@ export default function decorate(element, field, container, formId) {
   };
   subscribe(element, formId, (_, fieldModel) => {
     model = fieldModel;
+    updateBrand(model?.properties?.walletIcon);
     syncButton();
   }, { listenChanges: true });
   const cancel = () => {
@@ -83,6 +103,7 @@ export default function decorate(element, field, container, formId) {
       return;
     }
     const mappingConfiguration = model.properties?.walletFieldMappings;
+    const walletEndpoint = model.properties?.walletEndpoint;
     const controller = new AbortController();
     active = controller;
     dismissed = false;
@@ -114,7 +135,7 @@ export default function decorate(element, field, container, formId) {
     try {
       dialog.showModal();
       const plan = collectWalletMappings(model.form, mappingConfiguration);
-      const session = await createWalletRequest(plan.groups, controller.signal);
+      const session = await createWalletRequest(plan.groups, controller.signal, walletEndpoint);
       controller.signal.throwIfAborted();
       qrUrl = URL.createObjectURL(session.qr);
       const qr = createElement('img', 'eudi-wallet-v1-qr');
@@ -135,8 +156,9 @@ export default function decorate(element, field, container, formId) {
       } while (claims === null);
       /* eslint-enable no-await-in-loop */
       if (!element.isConnected) throw new Error('The form changed. No fields were changed.');
-      if (model.properties?.walletFieldMappings !== mappingConfiguration) {
-        throw new Error('The wallet mappings changed. Please start again.');
+      if (model.properties?.walletFieldMappings !== mappingConfiguration
+        || model.properties?.walletEndpoint !== walletEndpoint) {
+        throw new Error('The wallet configuration changed. Please start again.');
       }
       const result = prefillWalletMappings(model.form, plan, claims);
       status.textContent = `${result.filled} ${result.filled === 1 ? 'field' : 'fields'} filled.`;

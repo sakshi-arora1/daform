@@ -37,6 +37,8 @@ const AUTOCOMPLETE_MAPPINGS = {
   'driving-licence-expiry-date': 'mdl.expiry_date',
 };
 
+const FIELD_NAME_MAPPINGS = { institution: 'learning.awarding_institution' };
+
 const PROFILES = {
   pid: { format: 'dc+sd-jwt', type: 'urn:eudi:pid:1' },
   employee: {
@@ -131,7 +133,7 @@ function parseFieldMappings(configuration) {
 export function collectWalletMappings(form, configuration) {
   const groups = new Map();
   const manual = [];
-  const bindings = parseFieldMappings(configuration);
+  const bindings = { ...parseFieldMappings(configuration), ...FIELD_NAME_MAPPINGS };
   const boundNames = new Set();
   visitFields(form, (target) => {
     const autocomplete = getAutocomplete(target);

@@ -16,7 +16,8 @@
   width: 96px;
   aspect-ratio: 12 / 5;
   border-radius: 4px;
-  background: #f5f6fc url("./wallet-logo.png") center / contain no-repeat;
+  background: #f5f6fc;
+  object-fit: contain;
 }
 
 .form .eudi-wallet-v1 .eudi-wallet-v1-button,

@@ -189,11 +189,12 @@ test('inserts wallet buttons with their custom type and property sheet', () => {
   assert.equal(cm.componentFor(item, components), wallet);
   model.items.push(item);
   assert.notEqual(cm.newItem(wallet, model).name, item.name);
-  const field = wallet.fields.find((f) => f.name === 'walletFieldMappings');
-  const mappings = '{"institution":"learning.awarding_institution"}';
-  const edited = cm.writeField(item, field, mappings);
+  assert.ok(!wallet.fields.some((f) => f.name === 'walletFieldMappings'));
+  const field = wallet.fields.find((f) => f.name === 'walletEndpoint');
+  const endpoint = 'https://verifier.example.test/';
+  const edited = cm.writeField(item, field, endpoint);
   const roundTrip = fm.readFormBlock(docHtml(JSON.stringify({ items: [edited] })), 1);
-  assert.equal(roundTrip.model.items[0].properties.walletFieldMappings, mappings);
+  assert.equal(roundTrip.model.items[0].properties.walletEndpoint, endpoint);
   assert.equal(cm.componentFor(roundTrip.model.items[0], components), wallet);
   assert.equal(cm.componentFor({ fieldType: 'button' }, components).id, 'form-button');
   assert.equal(cm.componentFor({ fieldType: 'button', buttonType: 'reset' }, components).id, 'form-reset-button');
@@ -284,9 +285,15 @@ test('sidebar saves options, autofill and wallet settings through the DA documen
   };
   let receive;
   const saved = [];
+  const uploads = [];
   globalThis.formEditorTestSdk = {
+    context: { org: 'demo-org', site: 'demo-site', path: '/forms/relocation' },
     capabilities: { liveDocument: 1 },
     actions: {
+      daFetch: async (url, options) => {
+        uploads.push({ url, options });
+        return Response.json({ source: { contentUrl: 'https://images.example.test/wallet.png' } });
+      },
       subscribeLiveDocument: (callback) => { receive = callback; callback(live); },
       sendHTML: async (html, options) => {
         saved.push({ html, options });
@@ -353,12 +360,22 @@ test('sidebar saves options, autofill and wallet settings through the DA documen
   const wallet = fm.readFormBlock(live.html, 1).model.items[1];
   assert.equal(wallet[':type'], 'eudi-wallet-v1');
   document.querySelector('.fe-row[data-key="row:1"]').dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true }));
-  const mappingSelector = '#fe-field-walletFieldMappings';
-  assert.equal(document.querySelector(mappingSelector)?.tagName, 'TEXTAREA');
-  await change(mappingSelector, '{\n  "institution": "learning.awarding_institution"\n}');
+  assert.equal(document.querySelector('#fe-field-walletFieldMappings'), null);
+  assert.equal(document.querySelector('#fe-field-walletEndpoint').value, 'https://dev.verifier-backend.eudiw.dev/');
+  await change('#fe-field-walletEndpoint', 'https://verifier.example.test/service/');
+  const file = document.querySelector('input[type="file"]');
+  assert.ok(file, 'wallet icon has a real upload control');
+  Object.defineProperty(file, 'files', {
+    value: [new File(['test image'], 'wallet.png', { type: 'image/png' })],
+  });
+  file.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await settle();
   const savedWallet = fm.readFormBlock(live.html, 1).model.items[1];
-  const savedMappings = savedWallet.properties.walletFieldMappings;
-  assert.equal(JSON.parse(savedMappings).institution, 'learning.awarding_institution');
+  assert.equal(savedWallet.properties.walletEndpoint, 'https://verifier.example.test/service/');
+  assert.equal(savedWallet.properties.walletIcon, 'https://images.example.test/wallet.png');
+  assert.equal(uploads.length, 1);
+  assert.match(uploads[0].url, /^https:\/\/admin\.da\.live\/source\/demo-org\/demo-site\/forms\/\.relocation\/wallet-[\w-]+\.png$/);
+  assert.equal(uploads[0].options.method, 'POST');
 
   document.querySelector('[aria-label="Form outline"]').click();
   document.querySelector('.fe-row[data-key="row:0"]').dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true }));

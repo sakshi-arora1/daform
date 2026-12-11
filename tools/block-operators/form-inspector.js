@@ -5,11 +5,13 @@
  */
 import { createElement as h, plainText } from './shared.js';
 import { createOptionsEditor, hasOptionFields, OPTIONS_EDITOR_CSS } from '../form-editor/form-options-editor.js';
+import createImageReference from '../../scripts/form-image-reference.js';
 
 const MODELS_URL = new URL('../../blocks/form/models/form-components/', import.meta.url);
 
 /** fieldType (or :type) of an item → component model file in blocks/form/models/form-components. */
 const MODEL_FILES = {
+  'eudi-wallet-v1': '../../components/eudi-wallet-v1/_eudi-wallet-v1.json',
   'text-input': '_text-input.json',
   text: '_text-input.json',
   email: '_email.json',
@@ -47,6 +49,7 @@ const FALLBACK_TITLES = { '_multiline-input.json': 'Multiline Input' };
 // Titles of the component models (definitions[].title), so the outline can label items without
 // fetching every model.
 const MODEL_TITLES = {
+  '../../components/eudi-wallet-v1/_eudi-wallet-v1.json': 'EUDI Wallet V1',
   '_button.json': 'Button',
   '_checkbox-group.json': 'Checkbox group',
   '_checkbox.json': 'Checkbox',
@@ -325,9 +328,18 @@ function renderField(doc, field, item, ctx) {
     return h(doc, 'p', { class: 'help', text: plainText(field.label || field.description) });
   }
   const error = ctx.errors.get(field.name);
-  const control = renderControl(doc, field, error ? error.value : value, {
-    id, disabled: ctx.disabled, commit: (next) => ctx.apply(field, next),
-  });
+  const control = field.component === 'reference' && field.name === 'walletIcon'
+    ? createImageReference(doc, {
+      id,
+      value,
+      disabled: ctx.disabled,
+      commit: (next) => ctx.apply(field, next),
+      isCurrent: ctx.isCurrent,
+      onError: ctx.onUploadError,
+      upload: ctx.uploadImage,
+    }) : renderControl(doc, field, error ? error.value : value, {
+      id, disabled: ctx.disabled, commit: (next) => ctx.apply(field, next),
+    });
   control.classList.add('nx-input');
   if (error) control.setAttribute('aria-invalid', 'true');
   const label = h(doc, 'label', { class: 'field-label', htmlFor: id }, [field.label || field.name]);
@@ -420,7 +432,7 @@ ${OPTIONS_EDITOR_CSS}
 export function createModelInspector(root, opts) {
   const doc = root.ownerDocument;
   const view = {
-    pointer: null, tab: 0, errors: new Map(), jsonDraft: undefined, jsonError: '', model: null, file: null,
+    pointer: null, tab: 0, errors: new Map(), jsonDraft: undefined, jsonError: '', model: null, file: null, uploadError: '',
   };
   let renderedItem = null;
 
@@ -434,7 +446,7 @@ export function createModelInspector(root, opts) {
     const { item, pointer } = current;
     if (pointer !== view.pointer) {
       Object.assign(view, {
-        pointer, errors: new Map(), jsonDraft: undefined, jsonError: '',
+        pointer, errors: new Map(), jsonDraft: undefined, jsonError: '', uploadError: '',
       });
     }
     renderedItem = item;
@@ -473,6 +485,13 @@ export function createModelInspector(root, opts) {
     };
     const ctx = {
       disabled,
+      isCurrent: () => opts.editable() && opts.getItem()?.pointer === pointer
+        && JSON.stringify(opts.getItem()?.item) === JSON.stringify(item),
+      uploadImage: opts.uploadImage,
+      onUploadError(error) {
+        view.uploadError = error.message;
+        render();
+      },
       errors: view.errors,
       jsonDraft: view.jsonDraft,
       jsonError: view.jsonError,
@@ -536,6 +555,7 @@ export function createModelInspector(root, opts) {
     }));
 
     root.replaceChildren(h(doc, 'div', { class: 'bo-inspector' }, [
+      view.uploadError ? h(doc, 'p', { class: 'field-error', role: 'alert', text: view.uploadError }) : '',
       h(doc, 'div', { class: 'bo-inspector-head' }, [
         h(doc, 'h2', { text: model?.title || item.fieldType || 'Item' }),
         h(doc, 'p', { class: 'bo-inspector-sub', text: plainText(item.label?.value) || item.name || '' }),

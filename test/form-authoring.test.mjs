@@ -51,8 +51,12 @@ test('quick-edit renders every field without starting the rule engine', async ()
   assert.equal(form.querySelector('.eudi-wallet-v1-dialog').open, false);
 });
 
-test('runtime wallet subscriptions use the authored form id even when the action is empty', async () => {
+test('runtime wallet subscriptions use the authored form id, verifier and icon even when the action is empty', async (t) => {
   const definition = { ...structuredClone(model), id: 'runtime-wallet-form', action: '' };
+  const endpoint = 'https://verifier.example.test/service/';
+  const icon = 'https://images.example.test/wallet.png';
+  definition.items[0].properties = { autofillEnabled: true, autofillFieldKeyword: 'given-name' };
+  definition.items[2].properties = { walletEndpoint: endpoint, walletIcon: icon };
   const { window } = new JSDOM(
     '<body><div class="form"><div><div><pre><code></code></pre></div></div></div></body>',
     { url: 'https://main--site--org.aem.page/' },
@@ -66,6 +70,7 @@ test('runtime wallet subscriptions use the authored form id even when the action
     HTMLElement: window.HTMLElement,
     File: window.File,
     FileList: window.FileList,
+    MutationObserver: window.MutationObserver,
   });
   window.hlx = { codeBasePath: new URL('../', import.meta.url).href.replace(/\/$/, '') };
   document.querySelector('code').textContent = JSON.stringify(definition);
@@ -76,4 +81,37 @@ test('runtime wallet subscriptions use the authored form id even when the action
   assert.equal(form.dataset.id, definition.id);
   assert.equal(form.querySelector('.eudi-wallet-v1-button').disabled, false);
   assert.equal(form.dataset.rules, 'true');
+  assert.equal(form.querySelector('.eudi-wallet-v1-brand').src, icon);
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    calls.push(url);
+    if (url === `${endpoint}ui/presentations/v2`) {
+      return new Response('QR', {
+        headers: {
+          'Content-Type': 'image/png',
+          'Transaction-Id': 'demo-transaction',
+          'Authorization-Request-Uri': `haip-vp://?client_id=demo-client&request_uri=${encodeURIComponent(`${endpoint}wallet/request`)}`,
+        },
+      });
+    }
+    if (url === `${endpoint}ui/presentations/demo-transaction`) {
+      return Response.json({ vp_token: { pid_0: ['test-presentation'] } });
+    }
+    assert.equal(url, `${endpoint}utilities/validations/sdJwtVc`);
+    return Response.json({ vct: 'urn:eudi:pid:1', given_name: 'Demo' });
+  });
+  const dialog = form.querySelector('dialog');
+  dialog.showModal = () => { dialog.open = true; };
+  dialog.close = () => { dialog.open = false; };
+  const results = [];
+  form.addEventListener('wallet:prefill', (event) => results.push(event.detail));
+  try {
+    form.querySelector('.eudi-wallet-v1-button').click();
+    await new Promise((resolve) => { setImmediate(resolve); });
+    assert.equal(form.querySelector('#a').value, 'Demo');
+    assert.equal(results[0]?.filled, 1);
+    assert.equal(calls.length, 3);
+  } finally {
+    dialog.querySelector('.eudi-wallet-v1-close').click();
+  }
 });
