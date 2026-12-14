@@ -2,16 +2,150 @@
  * Form editing support for DA's Layout view (the page loaded with `?quick-edit`). form.js only
  * renders; this module listens for its `form:rendered` event and:
  * - tags each rendered item with its stable id (`data-item-id`: the item's `id`, else `name`,
- *   else JSON pointer, as formItemIds in scripts/block-operator-sync.js assigns them), and its
+ *   else JSON pointer, as formItemIds below and in the Form Editor tool assign them), and its
  *   editable parts with the property they show (`data-item-prop`);
  * - syncs the selected item with the block operators' outline and Block Inspector: highlights
  *   it, and publishes clicks on items.
  * scripts/scripts.js loads it only in Layout, so Preview and the published page never run it.
  */
 import { loadCSS, toClassName } from '../../scripts/aem.js';
-import {
-  connectFrame, formItemIds, normalizeBlock, siteOf,
-} from '../../scripts/block-operator-sync.js';
+
+// Selection sync with the Form Editor sidebar. The message protocol must match
+// tools/form-editor/block-operator-sync.js; blocks can't import from tools/, so it is kept here.
+const SELECT_MESSAGE = 'block-operator-select';
+const GET_SELECTION_MESSAGE = 'block-operator-get-selection';
+const CHANNEL_NAME = 'block-operators';
+const MAX_MESSAGES_PER_SECOND = 30;
+const DEV_HOST = /^(?:localhost|127\.0\.0\.1)$/;
+const SITE_HOST = /^[a-z0-9-]+--([a-z0-9-]+)--([a-z0-9-]+)\.(?:preview\.da\.live|aem\.page|aem\.live)$/;
+const DA_HOST = /^(?:da\.live|[a-z0-9-]+--da-live--[a-z0-9-]+\.aem\.(?:page|live))$/;
+
+function toUrl(value) {
+  try {
+    return new URL(value);
+  } catch {
+    return null;
+  }
+}
+
+const lower = (value) => String(value ?? '').toLowerCase();
+const normalizeBlock = (name) => lower(name).replace(/[\s_-]+/g, ' ').trim();
+const sameSite = (a, b) => lower(a?.org) === lower(b?.org) && lower(a?.site) === lower(b?.site);
+
+/** `{ org, site }` of a site origin (`https://{ref}--{site}--{org}.preview.da.live`, aem.page, aem.live). */
+function siteOf(origin) {
+  const url = toUrl(origin);
+  const match = url?.protocol === 'https:' && url.hostname.match(SITE_HOST);
+  return match ? { org: match[2], site: match[1] } : null;
+}
+
+/** Whether `origin` is DA: da.live, a da-live branch, or a local dev server. */
+function isDaOrigin(origin) {
+  const url = toUrl(origin);
+  if (!url) return false;
+  if (DEV_HOST.test(url.hostname)) return true;
+  return url.protocol === 'https:' && DA_HOST.test(url.hostname);
+}
+
+/** A select message for `scope` (`{ org, site }`; unknown on a local server: accept any). */
+function isSelectMessage(data, scope) {
+  if (data?.type !== SELECT_MESSAGE || typeof data.block !== 'string') return false;
+  if (data.itemId != null && typeof data.itemId !== 'string') return false;
+  if (!Number.isInteger(data.blockIndex)) return false;
+  return !scope?.org || !scope?.site || sameSite(data, scope);
+}
+
+/** Whether two select messages select the same item (the source doesn't matter). */
+function sameSelection(a, b) {
+  return !!a && !!b && normalizeBlock(a.block) === normalizeBlock(b.block)
+    && a.blockIndex === b.blockIndex && (a.itemId ?? null) === (b.itemId ?? null)
+    && sameSite(a, b);
+}
+
+// A runaway exchange (e.g. two senders echoing each other) is cut off past the limit per second.
+function rateLimiter(limit = MAX_MESSAGES_PER_SECOND) {
+  let start = 0;
+  let count = 0;
+  let warned = false;
+  return () => {
+    const t = Date.now();
+    if (t - start >= 1000) {
+      start = t;
+      count = 0;
+    }
+    count += 1;
+    if (count <= limit) return true;
+    if (!warned) {
+      warned = true;
+      // eslint-disable-next-line no-console
+      console.warn('[block-operators] too many selection messages; dropping some');
+    }
+    return false;
+  };
+}
+
+/**
+ * Stable ids for the items of a form model: the item's `id`, else its `name`, else its JSON
+ * pointer (`/items/17/items/0`). An id already taken falls back to the pointer.
+ */
+function formItemIds(model) {
+  const idOf = new Map();
+  const pointerOf = new Map();
+  const walk = (items, base) => (Array.isArray(items) ? items : []).forEach((item, index) => {
+    const pointer = `${base}/items/${index}`;
+    let id = [item?.id, item?.name].find((value) => typeof value === 'string' && value) ?? pointer;
+    if (pointerOf.has(id)) id = pointer;
+    idOf.set(pointer, id);
+    pointerOf.set(id, pointer);
+    walk(item?.items, pointer);
+  });
+  walk(model?.items, '');
+  return { idOf, pointerOf };
+}
+
+/** The da.live origin this iframe is embedded in, or null. */
+function parentOrigin() {
+  if (window.parent === window) return null;
+  const candidates = [
+    window.location.ancestorOrigins?.[0],
+    document.referrer && toUrl(document.referrer)?.origin,
+  ];
+  return candidates.find((origin) => origin && isDaOrigin(origin)) ?? null;
+}
+
+/**
+ * Join the sync from this iframe. `onSelect(message)` gets select messages for `scope` from the
+ * parent (DA) or the channel. Returns `{ publish(message), requestSelection() }`.
+ */
+function connectFrame({ scope, onSelect }) {
+  const parent = parentOrigin();
+  const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(CHANNEL_NAME) : null;
+  const allow = rateLimiter();
+  let last = null;
+  // The same selection arrives twice (channel and relay): apply it once.
+  const accept = (data) => {
+    if (!isSelectMessage(data, scope()) || sameSelection(data, last) || !allow()) return;
+    last = data;
+    onSelect(data);
+  };
+  window.addEventListener('message', (event) => {
+    if (event.source !== window.parent || !isDaOrigin(event.origin)) return;
+    accept(event.data);
+  });
+  channel?.addEventListener('message', (event) => accept(event.data));
+  return {
+    publish(message) {
+      const full = { type: SELECT_MESSAGE, ...scope(), ...message };
+      if (sameSelection(full, last) || !allow()) return;
+      last = full;
+      channel?.postMessage(full);
+      if (parent) window.parent.postMessage(full, parent);
+    },
+    requestSelection() {
+      if (parent) window.parent.postMessage({ type: GET_SELECTION_MESSAGE }, parent);
+    },
+  };
+}
 
 const SELECTED_CLASS = 'block-operator-selected';
 const ITEM = '.field-wrapper[data-id]';
