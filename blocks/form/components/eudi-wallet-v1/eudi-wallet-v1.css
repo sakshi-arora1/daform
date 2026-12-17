@@ -11,6 +11,19 @@
   background: transparent;
 }
 
+.eudi-wallet-v1-brand {
+  display: block;
+  width: 96px;
+  aspect-ratio: 12 / 5;
+  border-radius: 4px;
+  background: #f5f6fc;
+  object-fit: contain;
+}
+
+.eudi-wallet-v1-brand[hidden] {
+  display: none;
+}
+
 .form .eudi-wallet-v1 .eudi-wallet-v1-button,
 .form .eudi-wallet-v1 .eudi-wallet-v1-retry,
 .form .eudi-wallet-v1 .eudi-wallet-v1-open {

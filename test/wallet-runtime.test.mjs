@@ -151,6 +151,30 @@ test('failed or ambiguous verifier validation never changes form data', async (t
   await assert.rejects(readWalletResponse(session, plan.groups, signal()), /at most one/);
 });
 
+test('wallet button only displays an authored image and reports invalid image URLs', async (t) => {
+  const { window } = new JSDOM('<body></body>', { url: 'https://demo.aem.page/' });
+  Object.assign(globalThis, { window, document: window.document });
+  t.after(() => window.close());
+  const { default: decorate } = await import('../blocks/form/components/eudi-wallet-v1/eudi-wallet-v1.js');
+  for (const [index, icon] of [undefined, '/media_wallet.png', 'javascript:alert(1)'].entries()) {
+    const element = document.createElement('div');
+    element.innerHTML = `<button id="image-${index}">Fill from wallet</button>`;
+    decorate(element, { properties: { walletIcon: icon } }, null, `image-form-${index}`);
+    const image = element.querySelector('.eudi-wallet-v1-brand');
+    if (icon === undefined) {
+      assert.equal(image.hidden, true);
+      assert.equal(image.hasAttribute('src'), false);
+    } else if (index === 1) {
+      assert.equal(image.src, 'https://demo.aem.page/media_wallet.png');
+      assert.equal(image.hidden, false);
+    }
+    else {
+      assert.equal(image.hasAttribute('src'), false);
+      assert.match(element.textContent, /Wallet icon could not be displayed/);
+    }
+  }
+});
+
 test('wallet UI binds to its form, handles cancellation and errors, and only fills in preview', { timeout: 5000 }, async (t) => {
   const { window } = new JSDOM('<body></body>', { url: 'https://demo.aem.page/' });
   Object.assign(globalThis, {

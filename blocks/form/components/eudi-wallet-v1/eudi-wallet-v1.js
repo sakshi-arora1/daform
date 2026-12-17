@@ -14,14 +14,40 @@ function createElement(tag, className, text) {
 export default function decorate(element, field, container, formId) {
   const button = element.querySelector('button');
   element.classList.add('eudi-wallet-v1');
+  const brand = createElement('img', 'eudi-wallet-v1-brand');
+  brand.alt = '';
+  brand.referrerPolicy = 'no-referrer';
+  brand.setAttribute('aria-hidden', 'true');
   button.type = 'button';
   const label = createElement('span', 'eudi-wallet-v1-button-label', field.label?.value || 'Fill from wallet');
-  button.replaceChildren(label);
+  button.replaceChildren(brand, label);
   button.classList.add('eudi-wallet-v1-button');
   button.disabled = true;
   const status = createElement('p', 'eudi-wallet-v1-status');
   status.id = `${button.id}-status`;
   status.setAttribute('role', 'status');
+  const updateBrand = (value) => {
+    brand.hidden = true;
+    if (!value) {
+      brand.removeAttribute('src');
+      return;
+    }
+    try {
+      const url = new URL(value, document.baseURI);
+      if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) {
+        throw new Error('Wallet icon must be an HTTP(S) image URL without credentials.');
+      }
+      if (brand.src !== url.href) brand.src = url.href;
+      brand.hidden = false;
+    } catch (error) {
+      brand.removeAttribute('src');
+      status.textContent = `Wallet icon could not be displayed: ${error.message}`;
+    }
+  };
+  brand.addEventListener('error', () => {
+    status.textContent = 'Wallet icon could not be loaded. Check the image in component properties.';
+  });
+  updateBrand(field.properties?.walletIcon);
   button.setAttribute('aria-describedby', status.id);
   const dialog = createElement('dialog', 'eudi-wallet-v1-dialog');
   dialog.setAttribute('aria-labelledby', `${button.id}-dialog-title`);
@@ -48,6 +74,7 @@ export default function decorate(element, field, container, formId) {
   };
   subscribe(element, formId, (_, fieldModel) => {
     model = fieldModel;
+    updateBrand(model?.properties?.walletIcon);
     syncButton();
   }, { listenChanges: true });
   const cancel = () => {

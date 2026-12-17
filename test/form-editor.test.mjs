@@ -251,7 +251,7 @@ test('every insertable component gets an outline icon', async () => {
   assert.ok(mapped.length > 10);
 });
 
-test('sidebar saves paired options atomically through the DA document bridge', async () => {
+test('sidebar saves options and wallet image uploads through the DA document bridge', async () => {
   document.body.innerHTML = '<div id="app"></div><dialog id="insert-dialog"></dialog>';
   globalThis.CSS = { escape: (value) => value };
   // There is no parent DA frame in this test, so no broadcast transport is needed.
@@ -272,9 +272,15 @@ test('sidebar saves paired options atomically through the DA document bridge', a
   };
   let receive;
   const saved = [];
+  const uploaded = [];
   globalThis.formEditorTestSdk = {
+    context: { org: 'demo-org', site: 'demo-site', path: '/forms/demo.html' },
     capabilities: { liveDocument: 1 },
     actions: {
+      daFetch: async (url) => {
+        uploaded.push(url);
+        return Response.json({ source: { contentUrl: 'https://images.example.test/uploaded.png' } });
+      },
       subscribeLiveDocument: (callback) => { receive = callback; callback(live); },
       sendHTML: async (html, options) => {
         saved.push({ html, options });
@@ -316,5 +322,27 @@ test('sidebar saves paired options atomically through the DA document bridge', a
   await settle();
   assert.equal(saved.length, 1, 'read-only does not save');
   assert.ok(document.querySelector('.form-options-editor').disabled);
+
+  const wallet = cm.newItem(components.find((component) => component.id === 'eudi-wallet-v1'), { items: [] });
+  live = { ...live, editable: true, html: docHtml(JSON.stringify({ items: [wallet] })) };
+  receive(live);
+  await settle();
+  const imageInput = document.querySelector('#fe-field-walletIcon');
+  assert.ok(imageInput, 'wallet image property is rendered');
+  imageInput.value = 'https://images.example.test/custom.png';
+  imageInput.dispatchEvent(new window.Event('change'));
+  await settle();
+  assert.equal(fm.readFormBlock(live.html, 1).model.items[0].properties.walletIcon,
+    'https://images.example.test/custom.png');
+  const file = document.querySelector('input[type="file"]');
+  Object.defineProperty(file, 'files', {
+    value: [new File(['image'], 'logo.png', { type: 'image/png' })],
+  });
+  file.dispatchEvent(new window.Event('change'));
+  await settle();
+  assert.equal(uploaded.length, 1);
+  assert.equal(fm.readFormBlock(live.html, 1).model.items[0].properties.walletIcon,
+    'https://images.example.test/uploaded.png');
+  assert.match(saved.at(-1).html, /<img src="https:\/\/images\.example\.test\/uploaded\.png"/);
   delete globalThis.formEditorTestSdk;
 });

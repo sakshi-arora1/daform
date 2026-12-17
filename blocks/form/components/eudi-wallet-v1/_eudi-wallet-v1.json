@@ -46,6 +46,13 @@
           "value": "https://dev.verifier-backend.eudiw.dev/"
         },
         {
+          "component": "reference",
+          "name": "walletIcon",
+          "label": "Wallet icon",
+          "valueType": "string",
+          "multi": false
+        },
+        {
           "component": "boolean",
           "name": "visible",
           "label": "Show component",
