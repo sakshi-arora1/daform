@@ -6,6 +6,8 @@ import {
 import GoogleReCaptcha from './integrations/recaptcha.js';
 import componentDecorator from './mappings.js';
 import { handleSubmit } from './submit.js';
+import getAutocomplete from './autofill.js';
+import { resolveWalletIconAssets } from '../../scripts/form-wallet-assets.js';
 import {
   createButton,
   createDropdownUsingEnum,
@@ -170,7 +172,7 @@ function inputDecorator(field, element) {
       input.title = stripTags(field.tooltip, '');
     }
     input.readOnly = field.readOnly;
-    input.autocomplete = field.autoComplete ?? 'off';
+    input.autocomplete = getAutocomplete(field);
     input.disabled = field.enabled === false;
     if (field.fieldType === 'drop-down' && field.readOnly) {
       input.disabled = true;
@@ -306,16 +308,16 @@ export async function generateFormRendition(panel, container, formId, getItems =
   await componentDecorator(container, panel, null, formId);
 }
 
-export async function createForm(formDef, data) {
+export async function createForm(formDef, data, formId = extractIdFromUrl(formDef.action)) {
   const { action: formPath } = formDef;
   const form = document.createElement('form');
   form.dataset.action = formPath;
   form.dataset.source = 'aem';
+  form.dataset.id = formId;
   form.noValidate = true;
   if (formDef.appliedCssClassNames) {
     form.className = formDef.appliedCssClassNames;
   }
-  const formId = extractIdFromUrl(formPath); // formDef.id returns $form after getState()
   await generateFormRendition(formDef, form, formId);
 
   let captcha;
@@ -342,7 +344,7 @@ export async function createForm(formDef, data) {
   }
 
   form.addEventListener('reset', async () => {
-    const response = await createForm(formDef);
+    const response = await createForm(formDef, undefined, formId);
     if (response?.form) {
       document.querySelector(`[data-action="${form?.dataset?.action}"]`)?.replaceWith(response?.form);
     }
@@ -463,6 +465,8 @@ async function createFormForAuthoring(formDef) {
 }
 
 async function setupForm(formDef, { editMode = false } = {}) {
+  // DA forms may omit an ID; rendering and model subscriptions must share one.
+  formDef.id ||= crypto.randomUUID();
   const submitProps = formDef?.properties?.['fd:submit'];
   const actionType = submitProps?.actionName || formDef?.properties?.actionType;
   if (shouldRouteToSubmissionService(actionType) && submitProps?.configUrl) {
@@ -487,7 +491,9 @@ async function setupForm(formDef, { editMode = false } = {}) {
   } else {
     afModule = await import('./rules/index.js');
     addRequestContextToForm(formDef);
-    ({ form, afbForm } = await afModule.initAdaptiveForm(formDef, createForm));
+    const formId = formDef.id;
+    const renderForm = (state, data) => createForm(state, data, formId);
+    ({ form, afbForm } = await afModule.initAdaptiveForm(formDef, renderForm));
   }
   form.dataset.source = 'aem';
   form.dataset.rules = !editMode;
@@ -507,6 +513,7 @@ export default async function decorate(block) {
   if (!formDef) return {};
   // The authored definition, before rendering adds request context and runtime state to it.
   const definition = structuredClone(formDef);
+  resolveWalletIconAssets(block, formDef);
   const { form, afbForm } = await setupForm(formDef, {
     editMode: block.classList.contains('edit-mode')
       || new URLSearchParams(window.location.search).has('quick-edit'),
