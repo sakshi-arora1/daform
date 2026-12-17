@@ -59,6 +59,36 @@ test('the three bid fields request PID claims, composing a complete name from on
   assert.equal(nameForm.items[0].value, '', 'do not fill a partial name');
 });
 
+test('wallet DCQL requires an explicit opt-in and selected attribute, never native autocomplete', async (t) => {
+  const form = { items: [
+    field('fullName', undefined, { autoComplete: 'name', properties: undefined }),
+    field('email', undefined, { autoComplete: 'email', properties: {} }),
+    field('phone', undefined, { autoComplete: 'tel', properties: { autofillFieldKeyword: 'tel' } }),
+    field('missingAttribute', undefined, { autoComplete: 'name' }),
+    field('blankAttribute', '   ', { autoComplete: 'email' }),
+    field('invalidFlag', 'email', { properties: { autofillEnabled: 'true', autofillFieldKeyword: 'email' } }),
+  ] };
+  const emptyPlan = collectWalletMappings(form);
+  assert.equal(emptyPlan.groups.length, 0);
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () => {
+    throw new Error('Unconfigured fields must not cause a verifier request.');
+  });
+  await assert.rejects(createWalletRequest(emptyPlan.groups, signal(), verifier), /No supported wallet attributes/);
+  assert.equal(fetchMock.mock.callCount(), 0);
+  const explicit = field('explicit', 'email', { autoComplete: 'tel' });
+  const removed = field('removedFlag', 'email', { autoComplete: 'email' });
+  form.items.push(explicit, removed);
+  const plan = collectWalletMappings(form);
+  assert.equal(plan.groups.length, 1);
+  assert.deepEqual(plan.groups[0].mappings.map((mapping) => mapping.target.name), ['explicit', 'removedFlag']);
+  assert.deepEqual(buildWalletRequest(plan.groups).dcql_query.credentials[0].claims, [{ path: ['email'] }]);
+  explicit.properties.autofillEnabled = false;
+  delete removed.properties.autofillEnabled;
+  const result = prefillWalletMappings(form, plan, new Map([[plan.groups[0].id, claims]]));
+  assert.equal(result.filled, 0);
+  assert.equal(result.unchanged, 2);
+});
+
 test('opt-outs, entered values, hidden or locked fields and pending form edits are preserved', () => {
   assert.equal(getAutocomplete({ autoComplete: 'email' }), 'email');
   assert.equal(getAutocomplete(field('email', 'email', {

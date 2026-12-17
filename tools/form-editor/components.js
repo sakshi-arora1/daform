@@ -3,7 +3,6 @@
  * component models in blocks/form/models (fetched from the site; `...` references resolved).
  */
 import { plainText, uniqueName, usedNames } from './form-model.js';
-import getAutocomplete from '../../blocks/form/autofill.js';
 
 export const MODELS_URL = new URL('../../blocks/form/models/form-components/', import.meta.url);
 
@@ -199,11 +198,6 @@ function setPath(obj, path, value) {
 /** The value a field shows for an item (the model's `value` is its default). */
 export function readField(item, field) {
   const raw = getPath(item, pathOf(field.name));
-  if (raw === undefined && ['autofillEnabled', 'autofillFieldKeyword'].includes(field.name)) {
-    const purpose = getAutocomplete(item);
-    if (field.name === 'autofillEnabled') return !!purpose && purpose !== 'off';
-    if (purpose && !['off', 'on'].includes(purpose)) return purpose;
-  }
   if (INVERTED.has(field.name)) return raw === false;
   return raw === undefined ? field.value : raw;
 }
@@ -215,7 +209,7 @@ export function writeField(item, field, value) {
   if (INVERTED.has(field.name)) {
     stored = value ? false : undefined;
   } else if (field.component === 'boolean') {
-    // An explicit opt-out must override a legacy autoComplete value.
+    // Keep an explicit autofill opt-out in the saved form definition.
     if (value) stored = true;
     else stored = field.value === true || field.name === 'autofillEnabled' ? false : undefined;
   } else if (stored === '' || stored === null || (Array.isArray(stored) && !stored.length)) {

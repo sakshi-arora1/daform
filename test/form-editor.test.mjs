@@ -201,14 +201,15 @@ test('wallet is insertable and preserves its custom type and endpoint through se
   assert.deepEqual(JSON.parse(serialized).items[0], item);
 });
 
-test('autofill controls reflect legacy settings and preserve explicit opt-outs', () => {
+test('autofill controls default off and persist only explicitly authored settings', () => {
   ['text-input', 'email', 'telephone-input'].forEach((type) => {
     const component = cm.componentFor({ fieldType: type }, components);
     const enabled = component.fields.find((field) => field.name === 'autofillEnabled');
     const attribute = component.fields.find((field) => field.name === 'autofillFieldKeyword');
     let item = { fieldType: type, autoComplete: 'email' };
-    assert.equal(cm.readField(item, enabled), true);
-    assert.equal(cm.readField(item, attribute), 'email');
+    assert.equal(cm.readField(item, enabled), false);
+    assert.equal(cm.readField(item, attribute), undefined);
+    assert.equal(cm.isShown(attribute, item, component.fields), false);
     item = cm.writeField(item, enabled, true);
     item = cm.writeField(item, attribute, 'name');
     assert.equal(cm.isShown(attribute, item, component.fields), true);
@@ -344,5 +345,40 @@ test('sidebar saves options and wallet image uploads through the DA document bri
   assert.equal(fm.readFormBlock(live.html, 1).model.items[0].properties.walletIcon,
     'https://images.example.test/uploaded.png');
   assert.match(saved.at(-1).html, /<img src="https:\/\/images\.example\.test\/uploaded\.png"/);
+
+  live = {
+    ...live,
+    html: docHtml(JSON.stringify({
+      items: [{ name: 'email', fieldType: 'email', autoComplete: 'email' }],
+    })),
+  };
+  receive(live);
+  await settle();
+  const enableAutofill = () => document.querySelector('#fe-field-autofillEnabled');
+  assert.equal(enableAutofill().checked, false, 'browser autocomplete does not enable wallet autofill');
+  assert.equal(document.querySelector('#fe-field-autofillFieldKeyword'), null);
+  enableAutofill().click();
+  await settle();
+  const { collectWalletMappings } = await import('../blocks/form/components/eudi-wallet-v1/wallet-attributes.js');
+  const { buildWalletRequest } = await import('../blocks/form/components/eudi-wallet-v1/wallet-client.js');
+  let authored = fm.readFormBlock(live.html, 1).model;
+  assert.equal(authored.items[0].properties.autofillEnabled, true);
+  assert.equal(collectWalletMappings(authored).groups.length, 0, 'an attribute must also be selected');
+  const attribute = document.querySelector('#fe-field-autofillFieldKeyword');
+  attribute.value = 'email';
+  attribute.dispatchEvent(new window.Event('change'));
+  await settle();
+  authored = fm.readFormBlock(live.html, 1).model;
+  assert.deepEqual(authored.items[0].properties, {
+    autofillEnabled: true, autofillFieldKeyword: 'email',
+  });
+  const query = buildWalletRequest(collectWalletMappings(authored).groups);
+  assert.deepEqual(query.dcql_query.credentials[0].claims, [{ path: ['email'] }]);
+  assert.deepEqual(query.dcql_query.credentials[0].meta, { vct_values: ['urn:eudi:pid:1'] });
+  enableAutofill().click();
+  await settle();
+  authored = fm.readFormBlock(live.html, 1).model;
+  assert.equal(authored.items[0].properties.autofillEnabled, false);
+  assert.equal(collectWalletMappings(authored).groups.length, 0);
   delete globalThis.formEditorTestSdk;
 });

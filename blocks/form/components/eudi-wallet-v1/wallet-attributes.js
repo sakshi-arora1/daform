@@ -1,4 +1,4 @@
-import getAutocomplete from '../../autofill.js';
+import { getAutofillPurpose } from '../../autofill.js';
 
 const CLAIM_PATHS = {
   name: [['given_name'], ['family_name']],
@@ -26,8 +26,8 @@ export function collectWalletMappings(form) {
   const groups = new Map();
   visitFields(form, (target) => {
     if (!editable(target) || !empty(target.value)) return;
-    const autocomplete = getAutocomplete(target);
-    const purpose = autocomplete.toLowerCase().split(/\s+/).filter((part) => part !== 'webauthn').at(-1);
+    const attribute = getAutofillPurpose(target);
+    const purpose = attribute.toLowerCase().split(/\s+/).filter((part) => part !== 'webauthn').at(-1);
     if (!Object.hasOwn(CLAIM_PATHS, purpose)) return;
     const claimPaths = CLAIM_PATHS[purpose];
     // Both name parts must come from the same credential, never separate PID selections.
@@ -41,7 +41,7 @@ export function collectWalletMappings(form) {
       });
     }
     claimPaths.forEach((claimPath) => groups.get(key).mappings.push({
-      target, claimPath, claimPaths, autocomplete, name: target.name,
+      target, claimPath, claimPaths, attribute, name: target.name,
     }));
   });
   return { groups: [...groups.values()] };
@@ -57,12 +57,12 @@ export function prefillWalletMappings(form, plan, claimsByGroup) {
     const claims = claimsByGroup.get(group.id);
     const seen = new Set();
     group.mappings.forEach(({
-      target, claimPaths, autocomplete, name,
+      target, claimPaths, attribute, name,
     }) => {
       if (seen.has(target)) return;
       seen.add(target);
       if (!currentTargets.has(target) || !editable(target) || !empty(target.value)
-        || getAutocomplete(target) !== autocomplete || target.name !== name) {
+        || getAutofillPurpose(target) !== attribute || target.name !== name) {
         unchanged += 1;
         return;
       }
