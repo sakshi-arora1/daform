@@ -4,6 +4,9 @@
             "...": "./_basic-input-fields.json#/fields"
         },
         {
+            "...": "./_autofill-fields.json#/fields"
+        },
+        {
             "component": "text",
             "name": "placeholder",
             "label": "Placeholder text",

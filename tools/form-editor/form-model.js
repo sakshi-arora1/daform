@@ -3,6 +3,8 @@
  * Items are addressed by path: indexes through `items`, e.g. [3, 0] is items[3].items[0].
  */
 
+import { writeWalletIconAssets } from '../../scripts/form-wallet-assets.js';
+
 const NON_BLOCKS = new Set(['metadata', 'section-metadata']);
 
 /** The document's blocks in DA's order (`selection.blockIndex` counts the same way). */
@@ -61,6 +63,7 @@ export function blockHtml(form, model) {
   });
   const code = block.querySelector('pre code') ?? block.querySelector('pre');
   code.textContent = serializeModel(model, form.text, form.encoded);
+  writeWalletIconAssets(block, model);
   return block.outerHTML;
 }
 
