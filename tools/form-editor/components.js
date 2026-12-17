@@ -3,7 +3,6 @@
  * component models in blocks/form/models (fetched from the site; `...` references resolved).
  */
 import { plainText, uniqueName, usedNames } from './form-model.js';
-import getAutocomplete from '../../blocks/form/autofill.js';
 
 export const MODELS_URL = new URL('../../blocks/form/models/form-components/', import.meta.url);
 
@@ -14,7 +13,6 @@ export const MODEL_FILES = [
   '_checkbox-group.json', '_checkbox.json', '_file-input.json', '_text.json', '_image.json',
   '_panel.json', '_button.json', '_submit-button.json', '_reset-button.json', '_recaptcha.json',
   '_fragment.json', '_form.json',
-  '../../components/eudi-wallet-v1/_eudi-wallet-v1.json',
 ];
 
 // Components not offered by Insert: a fragment needs an AEM form to point to, and the form
@@ -118,8 +116,6 @@ export async function loadComponents(base = MODELS_URL) {
 /** The component of an item. */
 export function componentFor(item, components) {
   const byId = new Map(components.map((c) => [c.id, c]));
-  const custom = byId.get(item?.[':type']);
-  if (custom?.template?.['fd:viewType']) return custom;
   if (item?.fieldType === 'button') {
     const click = JSON.stringify(item.events?.click ?? '');
     if (item.buttonType === 'submit' || /submitForm/.test(click)) return byId.get('form-submit-button');
@@ -136,7 +132,6 @@ export function componentFor(item, components) {
 // Model field name → path in the AF item. Unlisted names in TOP_LEVEL are top-level; any
 // other name goes under `properties`.
 const PATHS = {
-  'fd:viewType': [':type'],
   'jcr:title': ['label', 'value'],
   hideTitle: ['label', 'visible'],
   textIsRich: ['richText'],
@@ -199,11 +194,6 @@ function setPath(obj, path, value) {
 /** The value a field shows for an item (the model's `value` is its default). */
 export function readField(item, field) {
   const raw = getPath(item, pathOf(field.name));
-  if (raw === undefined && ['autofillEnabled', 'autofillFieldKeyword'].includes(field.name)) {
-    const purpose = getAutocomplete(item);
-    if (field.name === 'autofillEnabled') return !!purpose && purpose !== 'off';
-    if (purpose && !['off', 'on'].includes(purpose)) return purpose;
-  }
   if (INVERTED.has(field.name)) return raw === false;
   return raw === undefined ? field.value : raw;
 }
@@ -215,9 +205,9 @@ export function writeField(item, field, value) {
   if (INVERTED.has(field.name)) {
     stored = value ? false : undefined;
   } else if (field.component === 'boolean') {
-    // An explicit opt-out must override a legacy autoComplete value.
+    // Unchecking stores false only when the model defaults to true.
     if (value) stored = true;
-    else stored = field.value === true || field.name === 'autofillEnabled' ? false : undefined;
+    else stored = field.value === true ? false : undefined;
   } else if (stored === '' || stored === null || (Array.isArray(stored) && !stored.length)) {
     stored = undefined;
   }

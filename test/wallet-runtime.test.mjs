@@ -18,8 +18,10 @@ const field = (name, purpose, overrides = {}) => ({
   properties: { autofillEnabled: true, autofillFieldKeyword: purpose },
   ...overrides,
 });
-const verifier = 'https://dev.verifier-backend.eudiw.dev';
-const session = { transactionId: 'demo', nonce: 'nonce', clientId: 'client' };
+const verifier = 'https://verifier.example.test/tenant';
+const session = {
+  transactionId: 'demo', nonce: 'nonce', clientId: 'client', walletEndpoint: verifier,
+};
 const signal = () => new AbortController().signal;
 const claims = {
   vct: 'urn:eudi:pid:1',
@@ -101,13 +103,31 @@ test('verifier requests omit credentials, validate endpoints and reject unsafe w
       'Authorization-Request-Uri': link,
     } });
   });
-  await createWalletRequest(groups, signal());
+  const created = await createWalletRequest(groups, signal(), verifier);
+  assert.equal(created.walletEndpoint, `${verifier}/`);
   assert.equal(sent.url, `${verifier}/ui/presentations/v2`);
   assert.equal(sent.options.credentials, 'omit');
   assert.equal(sent.options.redirect, 'error');
   link = 'javascript:alert(1)';
-  await assert.rejects(createWalletRequest(groups, signal()), /wallet link/);
+  await assert.rejects(createWalletRequest(groups, signal(), verifier), /wallet link/);
   await assert.rejects(createWalletRequest(groups, signal(), 'http://example.test'), /HTTPS/);
+});
+
+test('missing or blank endpoints fall back to the development verifier', async (t) => {
+  const { groups } = collectWalletMappings({ items: [field('fullName', 'name')] });
+  const developmentVerifier = 'https://dev.verifier-backend.eudiw.dev';
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    assert.equal(url, `${developmentVerifier}/ui/presentations/v2`);
+    return new Response(new Blob(['QR']), { headers: {
+      'Content-Type': 'image/png',
+      'Transaction-Id': 'demo',
+      'Authorization-Request-Uri': `haip-vp://?client_id=client&request_uri=${encodeURIComponent(`${developmentVerifier}/request`)}`,
+    } });
+  });
+  for (const endpoint of [undefined, '', '   ']) {
+    const created = await createWalletRequest(groups, signal(), endpoint);
+    assert.equal(created.walletEndpoint, `${developmentVerifier}/`);
+  }
 });
 
 test('failed or ambiguous verifier validation never changes form data', async (t) => {
@@ -157,7 +177,13 @@ test('wallet UI binds to its form, handles cancellation and errors, and only fil
     items: [
       field('fullName', 'name'), field('email', 'email'),
       field('contactNumber', 'tel', { fieldType: 'tel' }),
-      { id: 'wallet', name: 'wallet', fieldType: 'button', label: { value: 'Fill from wallet' } },
+      {
+        id: 'wallet',
+        name: 'wallet',
+        fieldType: 'button',
+        label: { value: 'Fill from wallet' },
+        properties: { walletEndpoint: verifier },
+      },
     ],
   };
   const state = runtime.createFormInstance(model).getState(true);
@@ -174,6 +200,7 @@ test('wallet UI binds to its form, handles cancellation and errors, and only fil
   let pause = false;
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     requests += 1;
+    assert.ok(url.startsWith(`${verifier}/`), 'all stages use the configured field endpoint');
     if (pause) {
       return new Promise((resolve, reject) => {
         options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true });
