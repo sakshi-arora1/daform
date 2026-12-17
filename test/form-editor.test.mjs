@@ -236,9 +236,11 @@ test('sidebar saves paired options atomically through the DA document bridge', a
   };
   let receive;
   const saved = [];
+  const shown = [];
   globalThis.formEditorTestSdk = {
     capabilities: { liveDocument: 1 },
     actions: {
+      showPanel: (id) => shown.push(id),
       subscribeLiveDocument: (callback) => { receive = callback; callback(live); },
       sendHTML: async (html, options) => {
         saved.push({ html, options });
@@ -280,5 +282,19 @@ test('sidebar saves paired options atomically through the DA document bridge', a
   await settle();
   assert.equal(saved.length, 1, 'read-only does not save');
   assert.ok(document.querySelector('.form-options-editor').disabled);
+
+  // A click on a form item in the Layout view brings the Form Editor panel to the front;
+  // selections from other sources don't.
+  const select = (data) => window.dispatchEvent(new window.MessageEvent('message', {
+    source: window.parent,
+    origin: 'http://localhost:3000',
+    data: {
+      type: 'block-operator-select', block: 'form', blockIndex: 1, ...data,
+    },
+  }));
+  select({ itemId: 'choice', source: 'outline' });
+  assert.deepEqual(shown, []);
+  select({ itemId: '/items/0', source: 'preview' });
+  assert.deepEqual(shown, ['form-editor']);
   delete globalThis.formEditorTestSdk;
 });

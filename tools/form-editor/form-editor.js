@@ -29,6 +29,8 @@ const ICONS = {
 // The Rule Editor plugin is opened by its panel id: the title of its library row, lower-cased,
 // with spaces as dashes. Name the row "Rule Editor".
 const RULE_EDITOR_PANEL = 'rule-editor';
+// This tool's own panel id, from its library row titled "Form Editor" (see README).
+const FORM_EDITOR_PANEL = 'form-editor';
 
 const ERRORS = {
   WRONG_SELECTION: 'The caret left the form block. Click in the form and try again.',
@@ -776,6 +778,9 @@ async function init() {
       if (normalizeBlock(message.block) !== 'form') return;
       state.canvasSelection = message;
       applyCanvasSelection();
+      // A click on a form in the Layout view brings this panel to the front. DA keeps a tool's
+      // frame loaded once opened, even when another tool is shown or the sidebar is closed.
+      if (message.source === 'preview') sdk.actions.showPanel?.(FORM_EDITOR_PANEL);
     },
   });
   [state.components] = await Promise.all([loadComponents(), loadIcons()]);
