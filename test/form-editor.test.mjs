@@ -184,6 +184,42 @@ test('panel fields follow their conditions', () => {
   assert.equal(cm.isShown(minOccur, { fieldType: 'panel', repeatable: true }, panel.fields), true);
 });
 
+test('wallet is insertable and preserves its custom type and endpoint through serialization', () => {
+  const wallet = components.find((component) => component.id === 'eudi-wallet-v1');
+  assert.ok(wallet.insertable);
+  let item = cm.newItem(wallet, definition);
+  assert.equal(item.fieldType, 'button');
+  assert.equal(item[':type'], 'eudi-wallet-v1');
+  assert.equal(cm.componentFor(item, components), wallet);
+  const endpoint = wallet.fields.find((field) => field.name === 'walletEndpoint');
+  item = cm.writeField(item, endpoint, 'https://verifier.example.test/tenant');
+  assert.equal(item.properties.walletEndpoint, 'https://verifier.example.test/tenant');
+  const model = { items: [item] };
+  const form = fm.readFormBlock(docHtml(JSON.stringify(model)), 1);
+  const html = fm.blockHtml(form, model);
+  const serialized = new DOMParser().parseFromString(html, 'text/html').querySelector('code').textContent;
+  assert.deepEqual(JSON.parse(serialized).items[0], item);
+});
+
+test('autofill controls reflect legacy settings and preserve explicit opt-outs', () => {
+  ['text-input', 'email', 'telephone-input'].forEach((type) => {
+    const component = cm.componentFor({ fieldType: type }, components);
+    const enabled = component.fields.find((field) => field.name === 'autofillEnabled');
+    const attribute = component.fields.find((field) => field.name === 'autofillFieldKeyword');
+    let item = { fieldType: type, autoComplete: 'email' };
+    assert.equal(cm.readField(item, enabled), true);
+    assert.equal(cm.readField(item, attribute), 'email');
+    item = cm.writeField(item, enabled, true);
+    item = cm.writeField(item, attribute, 'name');
+    assert.equal(cm.isShown(attribute, item, component.fields), true);
+    assert.equal(cm.readField(JSON.parse(JSON.stringify(item)), attribute), 'name');
+    item = cm.writeField(item, enabled, false);
+    assert.equal(item.properties.autofillEnabled, false);
+    assert.equal(cm.readField(item, enabled), false);
+    assert.equal(cm.isShown(attribute, item, component.fields), false);
+  });
+});
+
 test('the form has its own component model (_form.json), which Insert does not offer', () => {
   const form = cm.formComponent(components);
   assert.equal(form.file, '_form.json');
