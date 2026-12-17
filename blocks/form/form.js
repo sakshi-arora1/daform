@@ -465,6 +465,8 @@ async function createFormForAuthoring(formDef) {
 }
 
 async function setupForm(formDef, { editMode = false } = {}) {
+  // DA forms may omit an ID; rendering and model subscriptions must share one.
+  formDef.id ||= crypto.randomUUID();
   const submitProps = formDef?.properties?.['fd:submit'];
   const actionType = submitProps?.actionName || formDef?.properties?.actionType;
   if (shouldRouteToSubmissionService(actionType) && submitProps?.configUrl) {

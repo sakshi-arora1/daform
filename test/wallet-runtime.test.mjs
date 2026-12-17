@@ -298,3 +298,68 @@ test('wallet UI binds to its form, handles cancellation and errors, and only fil
   assert.equal(form.querySelector('#email').value, 'emilia@example.test');
   assert.equal(form.querySelector('#contactNumber').value, '+358000000000');
 });
+
+test('a published DA form without authored form or wallet IDs enables its wallet after worker restoration', { timeout: 5000 }, async (t) => {
+  const { window } = new JSDOM('<body><div class="form"><div><div><pre><code></code></pre></div></div></div></body>', {
+    url: 'https://add-form-editor--daform--sakshi-arora1.aem.page/jetdemo/bid-for-a-break',
+  });
+  Object.assign(globalThis, {
+    window,
+    document: window.document,
+    Node: window.Node,
+    CustomEvent: window.CustomEvent,
+    HTMLElement: window.HTMLElement,
+    MutationObserver: window.MutationObserver,
+  });
+  window.hlx = { codeBasePath: new URL('../', import.meta.url).href.replace(/\/$/, '') };
+  const previousWorker = globalThis.Worker;
+  t.after(() => {
+    if (previousWorker === undefined) delete globalThis.Worker;
+    else globalThis.Worker = previousWorker;
+    window.close();
+  });
+  const runtime = await import('../blocks/form/rules/model/afb-runtime.min.js');
+  let workerDefinition;
+  globalThis.Worker = class {
+    addEventListener(type, listener) { this.listener = listener; }
+
+    postMessage(message) {
+      if (message.name === 'createFormInstance') {
+        workerDefinition = message.payload;
+        this.state = runtime.createFormInstance(message.payload).getState(true);
+        queueMicrotask(() => this.listener({ data: { name: 'renderForm', payload: this.state } }));
+      } else if (message.name === 'decorated') {
+        queueMicrotask(() => this.listener({ data: { name: 'restoreState', payload: { state: this.state } } }));
+      }
+    }
+  };
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () => {
+    throw new Error('Enabling the wallet button must not make a verifier request.');
+  });
+  const model = {
+    action: '/api/submit',
+    properties: { 'fd:submit': { actionName: 'spreadsheet', configUrl: '/forms/test-drive-submit' } },
+    items: [
+      field('fullName', 'name'), field('email', 'email'), field('contactNumber', 'tel'),
+      {
+        name: 'wallet',
+        fieldType: 'button',
+        ':type': 'eudi-wallet-v1',
+        enabled: true,
+        label: { value: 'Fill from wallet' },
+      },
+    ],
+  };
+  const block = document.querySelector('.form');
+  block.querySelector('code').textContent = JSON.stringify(model);
+  let authored;
+  block.addEventListener('form:rendered', (event) => { authored = event.detail.definition; });
+  const { default: decorate } = await import('../blocks/form/form.js');
+  const { form } = await decorate(block);
+  await new Promise(setImmediate);
+  assert.equal(form.querySelector('.eudi-wallet-v1-button').disabled, false);
+  assert.ok(workerDefinition.id, 'a runtime form ID exists before worker initialization');
+  assert.equal(form.dataset.id, workerDefinition.id);
+  assert.equal(authored.id, undefined, 'the authored definition is not changed');
+  assert.equal(fetchMock.mock.callCount(), 0);
+});
