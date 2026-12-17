@@ -1,0 +1,25 @@
+{
+  "fields": [
+    {
+      "component": "boolean",
+      "name": "autofillEnabled",
+      "label": "Enable Autofill",
+      "valueType": "boolean",
+      "value": false
+    },
+    {
+      "component": "select",
+      "name": "autofillFieldKeyword",
+      "label": "Autofill Attribute",
+      "valueType": "string",
+      "condition": {
+        "===": [{ "var": "autofillEnabled" }, true]
+      },
+      "options": [
+        { "name": "Full name", "value": "name" },
+        { "name": "Email address", "value": "email" },
+        { "name": "Telephone number", "value": "tel" }
+      ]
+    }
+  ]
+}
