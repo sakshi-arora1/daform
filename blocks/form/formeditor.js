@@ -5,7 +5,10 @@
  *   else JSON pointer, as formItemIds below and in the Form Editor tool assign them), and its
  *   editable parts with the property they show (`data-item-prop`);
  * - syncs the selected item with the block operators' outline and Block Inspector: highlights
- *   it, and publishes clicks on items.
+ *   it, and publishes clicks on items;
+ * - lets the author move between wizard steps freely: Next and Back skip validation, the step
+ *   names in the wizard menu open their step, a selected item's step is shown, and the step
+ *   shown is kept when the form re-renders.
  * scripts/scripts.js loads it only in Layout, so Preview and the published page never run it.
  */
 import { loadCSS, toClassName } from '../../scripts/aem.js';
@@ -211,6 +214,86 @@ function blockOrdinal(block) {
     .indexOf(block);
 }
 
+/* ---------- Wizard steps ---------- */
+
+const WIZARD_STEP = '.wizard > fieldset';
+// Step shown per wizard (item id → step item id), restored when the form re-renders.
+const wizardSteps = new Map();
+
+// Show a wizard step. The wizard switches step and menu item when a step's `data-active` is set
+// (wizard.js handleMutation); it does so on the next microtask.
+function showStep(step) {
+  const wizard = step.parentElement;
+  if (wizard.dataset.itemId && step.dataset.itemId) {
+    wizardSteps.set(wizard.dataset.itemId, step.dataset.itemId);
+  }
+  if (step.classList.contains('current-wizard-step')) return false;
+  step.dataset.active = 'true';
+  return true;
+}
+
+// Show every wizard step that contains `element`; true if one had to switch.
+function revealSteps(element) {
+  let switched = false;
+  let step = element.closest(WIZARD_STEP);
+  while (step) {
+    switched = showStep(step) || switched;
+    step = step.parentElement.closest(WIZARD_STEP);
+  }
+  return switched;
+}
+
+function wizardStepsOf(wizard) {
+  return [...wizard.children].filter((el) => el.matches('fieldset'));
+}
+
+// Next and Back: the adjacent step, without validating the current one.
+function stepBy(wizard, offset) {
+  const steps = wizardStepsOf(wizard);
+  const target = steps[steps.findIndex((el) => el.classList.contains('current-wizard-step')) + offset];
+  if (target) showStep(target);
+}
+
+// The wizard's Next and Back buttons validate before moving. Swap them for copies (a copy has no
+// listeners); the click handler below moves between steps instead.
+function replaceWizardButtons(form) {
+  form.querySelectorAll('.wizard > .wizard-button-wrapper:not([data-author-nav])').forEach((el) => {
+    const copy = el.cloneNode(true);
+    copy.dataset.authorNav = 'true';
+    el.replaceWith(copy);
+  });
+}
+
+function restoreWizardSteps(form) {
+  form.querySelectorAll('.wizard[data-item-id]').forEach((wizard) => {
+    const stepId = wizardSteps.get(wizard.dataset.itemId);
+    const step = stepId && wizardStepsOf(wizard)
+      .find((el) => el.dataset.itemId === stepId);
+    if (step) showStep(step);
+  });
+}
+
+/**
+ * A click on a wizard's Next or Back button, or on a step name in its menu: moves between steps.
+ * Returns `{ select }`, the step to select (a step name selects its step), or null if the click
+ * isn't wizard navigation.
+ */
+function navigateWizard(target) {
+  const nav = target.closest?.('.form.block .wizard-button-wrapper[data-author-nav] > *');
+  if (nav) {
+    stepBy(nav.closest('.wizard'), nav.classList.contains('wizard-button-prev') ? -1 : 1);
+    return { select: null };
+  }
+  const menuItem = target.closest?.('.form.block .wizard > .wizard-menu-items > .wizard-menu-item');
+  if (!menuItem) return null;
+  const step = wizardStepsOf(menuItem.closest('.wizard'))
+    .find((el) => el.dataset.index === menuItem.dataset.index);
+  if (step) showStep(step);
+  return { select: step ?? null };
+}
+
+/* ---------- Selection ---------- */
+
 function highlightItem(message, { scroll = true } = {}) {
   document.querySelectorAll(`main .form .${SELECTED_CLASS}`)
     .forEach((el) => el.classList.remove(SELECTED_CLASS));
@@ -222,7 +305,11 @@ function highlightItem(message, { scroll = true } = {}) {
   const item = block?.querySelector(selector);
   if (!item) return;
   item.classList.add(SELECTED_CLASS);
-  if (scroll) item.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  const switched = revealSteps(item);
+  if (!scroll) return;
+  const scrollTo = () => item.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  // A step switched just now is shown on the next microtask.
+  if (switched) queueMicrotask(scrollTo); else scrollTo();
 }
 
 // On a local dev server the hostname doesn't name the site; take it from DA's messages.
@@ -240,8 +327,9 @@ const connection = connectFrame({
 
 // Capture, and no preventDefault: quick-edit keeps handling the same click.
 document.addEventListener('click', (event) => {
-  const item = event.target.closest?.('.form.block [data-item-id]');
-  if (!item) return;
+  const wizard = navigateWizard(event.target);
+  const item = wizard ? wizard.select : event.target.closest?.('.form.block [data-item-id]');
+  if (!item?.dataset.itemId) return;
   const message = {
     path: window.location.pathname,
     blockIndex: blockOrdinal(item.closest('.form.block')),
@@ -258,6 +346,8 @@ const observed = new WeakSet();
 
 function attach(form, definition) {
   tagItems(form, definition);
+  replaceWizardButtons(form);
+  restoreWizardSteps(form);
   highlightItem(state.current);
   if (observed.has(form)) return;
   observed.add(form);
@@ -269,6 +359,7 @@ function attach(form, definition) {
     requestAnimationFrame(() => {
       pending = false;
       tagItems(form, definition);
+      replaceWizardButtons(form);
       highlightItem(state.current, { scroll: false });
     });
   }).observe(form, { childList: true, subtree: true });
