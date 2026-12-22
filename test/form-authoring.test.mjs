@@ -40,7 +40,7 @@ test('quick-edit renders every field without starting the rule engine', async ()
   assert.equal(form.querySelectorAll('input').length, 2);
 });
 
-test('Layout view: the author moves between wizard steps freely', async () => {
+test('Layout view: the author moves between panels freely', async () => {
   const field = (name) => ({
     id: name, name, fieldType: 'text-input', label: { value: name }, required: true,
   });
@@ -93,21 +93,20 @@ test('Layout view: the author moves between wizard steps freely', async () => {
   await settle();
   assert.equal(current(), 's1');
 
-  // A step name opens its step.
-  click(form.querySelector('.wizard-menu-item[data-index="2"]'));
+  // Selecting a panel, or an item inside one (from the Form Editor's outline), shows it.
+  const select = (itemId) => window.dispatchEvent(new window.MessageEvent('message', {
+    source: window.parent,
+    origin: 'http://localhost:3000',
+    data: {
+      type: 'block-operator-select', org: 'org', site: 'site', block: 'form', blockIndex: 0, itemId,
+    },
+  }));
+  select('s3');
   await settle();
   assert.equal(current(), 's3');
   assert.ok(form.querySelector('.wizard-menu-item[data-index="2"]')
     .classList.contains('wizard-menu-active-item'));
-
-  // Selecting an item of another step (from the Form Editor's outline) shows its step.
-  window.dispatchEvent(new window.MessageEvent('message', {
-    source: window.parent,
-    origin: 'http://localhost:3000',
-    data: {
-      type: 'block-operator-select', org: 'org', site: 'site', block: 'form', blockIndex: 0, itemId: 'b',
-    },
-  }));
+  select('b');
   await settle();
   assert.equal(current(), 's2');
   assert.ok(form.querySelector('[data-item-id="b"]').classList.contains('block-operator-selected'));

@@ -76,9 +76,9 @@ Text Input model.
   It contains only the iframe connection and required message/id helpers; outline registration
   and relaying remain in `scripts/block-operator-sync.js`. The Form Editor does not import that
   scripts entry point.
-- Wizards in the Layout view (`blocks/form/formeditor.js`): the author moves between steps
-  without filling required fields. Next and Back skip validation, a step name in the wizard menu
-  opens and selects its step, selecting an item (here or on the canvas) shows its step, and the
-  step shown is kept when the form re-renders. Preview and the published page keep the wizard's
-  validation.
+- Panels in the Layout view (`blocks/form/formeditor.js`): selecting a panel or an item (here or
+  on the canvas) marks the panels around it `data-active`, the rule engine's activeChild signal,
+  so a layout that shows one panel at a time (a wizard step) shows it. No field is invalid in
+  Layout, so navigation that waits for valid input (a wizard's Next) never blocks the author.
+  Preview and the published page are unchanged.
 - Tests: `npm test` (`test/form-editor.test.mjs`).
