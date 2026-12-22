@@ -5,7 +5,10 @@
  *   else JSON pointer, as formItemIds below and in the Form Editor tool assign them), and its
  *   editable parts with the property they show (`data-item-prop`);
  * - syncs the selected item with the block operators' outline and Block Inspector: highlights
- *   it, and publishes clicks on items.
+ *   it, and publishes clicks on items;
+ * - shows the panels that contain the selected item, whatever their layout (a wizard step, say),
+ *   and treats every field as valid, so navigation that waits for valid input (Next) never
+ *   blocks the author.
  * scripts/scripts.js loads it only in Layout, so Preview and the published page never run it.
  */
 import { loadCSS, toClassName } from '../../scripts/aem.js';
@@ -211,6 +214,32 @@ function blockOrdinal(block) {
     .indexOf(block);
 }
 
+/* ---------- Panels ---------- */
+
+// Show the panels that contain `element`, and `element` itself if it is a panel. A layout that
+// shows one panel at a time (wizard, tabs) shows the one marked `data-active`, as the rule
+// engine's activeChild does (rules/index.js); setting it again shows it again.
+function revealPanels(element) {
+  for (let el = element; el && !el.matches('form'); el = el.parentElement) {
+    if (el.matches('fieldset[data-item-id]')) el.dataset.active = 'true';
+  }
+}
+
+// The author lays the form out and doesn't fill it in, so in Layout no field is invalid: what
+// waits for valid input (a wizard's Next, say) lets the author through.
+['HTMLInputElement', 'HTMLSelectElement', 'HTMLTextAreaElement'].forEach((name) => {
+  const proto = window[name]?.prototype;
+  if (!proto) return;
+  const { checkValidity } = proto;
+  proto.checkValidity = function checkValidityInLayout() {
+    return this.closest('form.edit-mode') ? true : checkValidity.call(this);
+  };
+});
+
+/* ---------- Selection ---------- */
+
+let revealed = null;
+
 function highlightItem(message, { scroll = true } = {}) {
   document.querySelectorAll(`main .form .${SELECTED_CLASS}`)
     .forEach((el) => el.classList.remove(SELECTED_CLASS));
@@ -222,7 +251,12 @@ function highlightItem(message, { scroll = true } = {}) {
   const item = block?.querySelector(selector);
   if (!item) return;
   item.classList.add(SELECTED_CLASS);
-  if (scroll) item.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  // Once per selection and render: re-showing on every mutation would undo the author's Next.
+  if (item !== revealed) revealPanels(item);
+  revealed = item;
+  if (!scroll) return;
+  // A layout shows a panel marked active from its mutation observer, which runs as a microtask.
+  queueMicrotask(() => item.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
 }
 
 // On a local dev server the hostname doesn't name the site; take it from DA's messages.
@@ -234,6 +268,7 @@ const connection = connectFrame({
     if (normalizeBlock(message.block) !== 'form') return;
     state.site ??= message.org && message.site ? { org: message.org, site: message.site } : null;
     state.current = message;
+    revealed = null;
     highlightItem(message);
   },
 });
@@ -241,7 +276,7 @@ const connection = connectFrame({
 // Capture, and no preventDefault: quick-edit keeps handling the same click.
 document.addEventListener('click', (event) => {
   const item = event.target.closest?.('.form.block [data-item-id]');
-  if (!item) return;
+  if (!item?.dataset.itemId) return;
   const message = {
     path: window.location.pathname,
     blockIndex: blockOrdinal(item.closest('.form.block')),
@@ -250,6 +285,7 @@ document.addEventListener('click', (event) => {
     source: 'preview',
   };
   state.current = message;
+  revealed = null;
   highlightItem(message);
   connection.publish(message);
 }, true);

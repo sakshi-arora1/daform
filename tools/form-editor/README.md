@@ -76,4 +76,9 @@ Text Input model.
   It contains only the iframe connection and required message/id helpers; outline registration
   and relaying remain in `scripts/block-operator-sync.js`. The Form Editor does not import that
   scripts entry point.
+- Panels in the Layout view (`blocks/form/formeditor.js`): selecting a panel or an item (here or
+  on the canvas) marks the panels around it `data-active`, the rule engine's activeChild signal,
+  so a layout that shows one panel at a time (a wizard step) shows it. No field is invalid in
+  Layout, so navigation that waits for valid input (a wizard's Next) never blocks the author.
+  Preview and the published page are unchanged.
 - Tests: `npm test` (`test/form-editor.test.mjs`).
